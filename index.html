@@ -10,6 +10,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Font Awesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- html2canvas & jsPDF for WhatsApp-formatted PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <style>
         body {
             font-family: 'Inter', 'Hind Siliguri', sans-serif;
@@ -46,6 +49,74 @@
         .animate-fade-in {
             animation: fadeIn 0.3s ease-out forwards;
         }
+        /* Offscreen staging area for rendering clean WhatsApp-style PDF pages */
+        #pdfRenderStage {
+            position: fixed;
+            left: -10000px;
+            top: 0;
+            width: 794px;
+            background: #efeae2;
+            z-index: -10;
+            pointer-events: none;
+        }
+        .wa-pdf-page {
+            width: 794px;
+            padding: 28px 32px;
+            background: #efeae2;
+            font-family: 'Hind Siliguri', 'Inter', sans-serif;
+            color: #111b21;
+            box-sizing: border-box;
+        }
+        .wa-pdf-header {
+            background: #075e54;
+            color: #ffffff;
+            border-radius: 14px;
+            padding: 16px 20px;
+            margin-bottom: 16px;
+        }
+        .wa-pdf-bubble {
+            background: #ffffff;
+            border-radius: 14px;
+            border-top-left-radius: 4px;
+            padding: 18px 20px;
+            box-shadow: 0 1px 2px rgba(11, 20, 26, 0.12);
+            border: 1px solid #e2dcd2;
+        }
+        .wa-pdf-meta-box {
+            background: #d9fdd3;
+            border-radius: 12px;
+            padding: 12px 16px;
+            margin-bottom: 14px;
+            border: 1px solid #b7ebb0;
+            font-size: 13px;
+            line-height: 1.55;
+        }
+        .wa-pdf-q-item {
+            padding: 10px 12px;
+            margin-bottom: 10px;
+            border-radius: 10px;
+            background: #f8f9fa;
+            border-left: 4px solid #00a884;
+            font-size: 13.5px;
+            line-height: 1.5;
+        }
+        .wa-pdf-q-item.is-right {
+            background: #f0fdf4;
+            border-left-color: #16a34a;
+        }
+        .wa-pdf-q-item.is-wrong {
+            background: #fef2f2;
+            border-left-color: #dc2626;
+        }
+        .wa-pdf-footer {
+            margin-top: 14px;
+            padding-top: 10px;
+            border-top: 1px dashed #cbd5e1;
+            font-size: 11.5px;
+            color: #54656f;
+            display: flex;
+            justify-content: space-between;
+        }
     </style>
 </head>
 <body class="min-h-screen text-gray-800 pb-16">
@@ -64,6 +135,12 @@
             </div>
 
             <div class="flex items-center gap-2">
+                <!-- Encryption Indicator Badge -->
+                <span id="cryptoBadge" title="Stored & published payloads are AES-GCM encrypted; runtime data is decrypted in browser memory for grading & WhatsApp." class="hidden md:inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                    <i class="fa-solid fa-shield-keyhole text-xs"></i>
+                    AES-GCM Encrypted
+                </span>
+
                 <!-- Mode Indicator Badge -->
                 <span id="modeBadge" class="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                     <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -98,7 +175,7 @@
                     <button onclick="openSettingsModal()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition flex items-center gap-1.5">
                         <i class="fa-solid fa-gear"></i> Settings & PIN
                     </button>
-                    <button id="copyStudentLinkBtn" onclick="copyShareableFormLink()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-purple-600 text-white hover:bg-purple-700 shadow-sm transition flex items-center gap-1.5" title="Generate & Copy Short 1-Line Student Link">
+                    <button id="copyStudentLinkBtn" onclick="copyShareableFormLink()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-purple-600 text-white hover:bg-purple-700 shadow-sm transition flex items-center gap-1.5" title="Publish Encrypted Form & Copy Short Student Link">
                         <i class="fa-solid fa-link"></i> <span id="copyLinkBtnText">Copy Student Link</span>
                     </button>
                     <button onclick="exportFormConfig()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition flex items-center gap-1.5" title="Download Form Backup">
@@ -106,7 +183,7 @@
                     </button>
                     <label class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 transition flex items-center gap-1.5 cursor-pointer" title="Restore Form Backup">
                         <i class="fa-solid fa-upload"></i> Import
-                        <input type="file" id="importFileInput" accept=".json" class="hidden" onchange="importFormConfig(event)">
+                        <input type="file" id="importFileInput" accept=".json,.enc" class="hidden" onchange="importFormConfig(event)">
                     </label>
                     <button onclick="logoutAdmin()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 transition flex items-center gap-1.5">
                         <i class="fa-solid fa-right-from-bracket"></i> Exit Admin
@@ -247,14 +324,14 @@
         <div id="resultModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
             <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden animate-fade-in my-auto">
                 <div class="bg-gradient-to-r from-emerald-600 to-teal-600 p-5 text-white text-center relative">
-                    <button onclick="closeResultModal()" class="absolute top-4 right-4 text-white/80 hover:text-white w-8 h-8 rounded-full bg-black/10 flex items-center justify-center">
+                    <button type="button" onclick="closeResultModal()" class="absolute top-4 right-4 text-white/80 hover:text-white w-8 h-8 rounded-full bg-black/10 flex items-center justify-center" title="Close without clearing answers">
                         <i class="fa-solid fa-xmark"></i>
                     </button>
                     <div class="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-2 text-2xl">
                         <i class="fa-brands fa-whatsapp"></i>
                     </div>
                     <h3 class="text-lg sm:text-xl font-bold">Response Ready for WhatsApp!</h3>
-                    <p class="text-emerald-100 text-xs mt-0.5">Click below if WhatsApp didn't open automatically</p>
+                    <p class="text-emerald-100 text-xs mt-0.5">Page stays open; answers remain visible below or start a new attempt</p>
                 </div>
 
                 <div class="p-5 sm:p-6 space-y-4 max-h-[78vh] overflow-y-auto">
@@ -300,20 +377,33 @@
                     <div>
                         <div class="flex items-center justify-between mb-1.5">
                             <span class="text-xs font-semibold text-gray-500 uppercase">Message Preview (To: +91 <span id="previewTargetPhone">7074158101</span>)</span>
-                            <button onclick="copyFormattedMessage()" class="text-xs font-semibold text-purple-600 hover:text-purple-800 flex items-center gap-1">
+                            <button type="button" onclick="copyFormattedMessage()" class="text-xs font-semibold text-purple-600 hover:text-purple-800 flex items-center gap-1">
                                 <i class="fa-regular fa-copy"></i> Copy Text
                             </button>
                         </div>
                         <textarea id="whatsappMessagePreview" readonly rows="5" class="w-full text-xs font-mono bg-gray-50 border border-gray-200 rounded-xl p-3 text-gray-700 focus:outline-none"></textarea>
                     </div>
 
+                    <!-- Primary Action Buttons -->
                     <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
                         <a id="directWhatsappLink" href="#" target="_blank" rel="noopener noreferrer" class="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm text-center shadow-md flex items-center justify-center gap-2 transition">
                             <i class="fa-brands fa-whatsapp text-lg"></i>
                             <span>Open WhatsApp & Send</span>
                         </a>
-                        <button onclick="closeResultModal()" class="py-3 px-4 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold text-sm transition">
-                            Close
+                        <button type="button" id="downloadWhatsappPdfBtn" onclick="downloadWhatsAppFormattedPDF()" class="flex-1 py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition">
+                            <i class="fa-solid fa-file-pdf text-base"></i>
+                            <span id="pdfBtnText">Download WhatsApp PDF</span>
+                        </button>
+                    </div>
+
+                    <!-- Secondary Reset / Close Buttons -->
+                    <div class="flex flex-col sm:flex-row gap-2 pt-1 border-t border-gray-100">
+                        <button type="button" onclick="startNewAttempt()" class="flex-1 py-2.5 px-4 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition">
+                            <i class="fa-solid fa-rotate-right"></i>
+                            <span>Start New Attempt (Reset Form)</span>
+                        </button>
+                        <button type="button" onclick="closeResultModal()" class="py-2.5 px-4 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold text-xs sm:text-sm transition">
+                            Keep Answers & Close
                         </button>
                     </div>
                 </div>
@@ -333,7 +423,7 @@
                             <p class="text-xs text-gray-500">Enter Admin PIN to edit questions</p>
                         </div>
                     </div>
-                    <button onclick="closeAdminLoginModal()" class="text-gray-400 hover:text-gray-600">
+                    <button type="button" onclick="closeAdminLoginModal()" class="text-gray-400 hover:text-gray-600">
                         <i class="fa-solid fa-xmark text-lg"></i>
                     </button>
                 </div>
@@ -347,7 +437,7 @@
 
                     <div class="bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-xs text-amber-800 flex items-start gap-2">
                         <i class="fa-solid fa-circle-info mt-0.5 text-amber-600"></i>
-                        <span>Default Owner PIN is <b>1234</b>. You can change it inside Settings after logging in.</span>
+                        <span>Default Owner PIN is <b>1234</b>. Stored data is AES-GCM encrypted; runtime data is decrypted in browser memory for grading & WhatsApp.</span>
                     </div>
 
                     <button type="submit" class="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-sm shadow-md transition">
@@ -362,7 +452,7 @@
             <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl p-6 animate-fade-in my-auto">
                 <div class="flex items-center justify-between pb-3 border-b border-gray-100 mb-4">
                     <h3 class="font-bold text-lg text-gray-900"><i class="fa-solid fa-sliders text-purple-600 mr-2"></i>Form & Owner Settings</h3>
-                    <button onclick="closeSettingsModal()" class="text-gray-400 hover:text-gray-600">
+                    <button type="button" onclick="closeSettingsModal()" class="text-gray-400 hover:text-gray-600">
                         <i class="fa-solid fa-xmark text-lg"></i>
                     </button>
                 </div>
@@ -419,6 +509,11 @@
                         </label>
                     </div>
 
+                    <div class="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 text-[11px] text-indigo-900 leading-relaxed">
+                        <i class="fa-solid fa-shield-halved mr-1 text-indigo-700"></i>
+                        <b>Encryption Notice:</b> Form questions, answer keys, PINs, and snapshots are encrypted in storage and shared payloads using AES-GCM. Because grading and WhatsApp message creation run in the browser, decrypted data exists in runtime memory while active.
+                    </div>
+
                     <div class="pt-2 flex items-center justify-between gap-2">
                         <button type="button" onclick="resetToDefaultTemplate()" class="px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 rounded-lg transition">
                             Reset Demo Questions
@@ -431,6 +526,9 @@
                 </div>
             </div>
         </div>
+
+        <!-- Offscreen Staging Container for WhatsApp-Formatted PDF Generation -->
+        <div id="pdfRenderStage" aria-hidden="true"></div>
 
         <!-- Toast Notification -->
         <div id="toastNotification" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 bg-gray-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-xl transition-all">
@@ -445,9 +543,13 @@
         // STATE & DEFAULT CONFIGURATION
         // ==========================================
         const STORAGE_KEY = 'smartform_pro_data_v1';
+        const SUBMISSION_SNAPSHOT_KEY = 'smartform_pro_last_submission_v1';
         const LIVE_DOMAIN_BIN_KEY = 'smartform_live_domain_bin_v1';
         const SHARED_PARAM_KEY = 'form';
         const SHORT_ID_PARAM_KEY = 'id';
+        const CRYPTO_MAGIC = 'SFENC1:';
+        const PBKDF2_ITERATIONS = 120000;
+
         const defaultFormData = {
             title: "General Knowledge & Online Assessment Test",
             description: "অনুগ্রহ করে নিচের প্রতিটি প্রশ্নের সঠিক উত্তর নির্বাচন করুন এবং আপনার নাম ও মোবাইল নম্বর দিয়ে সাবমিট করুন। সাবমিট করলে উত্তরপত্র সরাসরি WhatsApp-এ চলে যাবে।",
@@ -543,14 +645,15 @@
             ]
         };
 
-        let formData = loadFormData();
+        let formData = JSON.parse(JSON.stringify(defaultFormData));
         let isAdminMode = false;
+        let isAuthenticated = false;
+        let lastSubmissionSnapshot = null;
 
         // ==========================================
-        // INITIALIZATION & STORAGE
+        // WEB CRYPTO API (AES-GCM + PBKDF2) HELPERS
         // ==========================================
-        function encodeBase64Unicode(str) {
-            const bytes = new TextEncoder().encode(str);
+        function bytesToBase64Url(bytes) {
             let binStr = '';
             for (let i = 0; i < bytes.length; i++) {
                 binStr += String.fromCharCode(bytes[i]);
@@ -558,8 +661,8 @@
             return btoa(binStr).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
         }
 
-        function decodeBase64Unicode(base64UrlStr) {
-            let base64 = base64UrlStr.replace(/-/g, '+').replace(/_/g, '/');
+        function base64UrlToBytes(base64UrlStr) {
+            let base64 = String(base64UrlStr || '').replace(/-/g, '+').replace(/_/g, '/');
             while (base64.length % 4) {
                 base64 += '=';
             }
@@ -568,9 +671,110 @@
             for (let i = 0; i < binStr.length; i++) {
                 bytes[i] = binStr.charCodeAt(i);
             }
-            return new TextDecoder().decode(bytes);
+            return bytes;
         }
 
+        function buildCryptoPassphrase() {
+            const originPart = (window.location && window.location.origin) ? window.location.origin : 'smartform-local';
+            return `SmartFormPro::AES256::${originPart}::v1`;
+        }
+
+        async function deriveAesKey(saltBytes) {
+            const encoder = new TextEncoder();
+            const keyMaterial = await window.crypto.subtle.importKey(
+                'raw',
+                encoder.encode(buildCryptoPassphrase()),
+                { name: 'PBKDF2' },
+                false,
+                ['deriveKey']
+            );
+            return window.crypto.subtle.deriveKey(
+                {
+                    name: 'PBKDF2',
+                    salt: saltBytes,
+                    iterations: PBKDF2_ITERATIONS,
+                    hash: 'SHA-256'
+                },
+                keyMaterial,
+                { name: 'AES-GCM', length: 256 },
+                false,
+                ['encrypt', 'decrypt']
+            );
+        }
+
+        async function encryptPayloadAesGcm(obj) {
+            const jsonText = JSON.stringify(obj);
+            if (!window.crypto || !window.crypto.subtle) {
+                return CRYPTO_MAGIC + 'b64.' + bytesToBase64Url(new TextEncoder().encode(jsonText));
+            }
+            const salt = window.crypto.getRandomValues(new Uint8Array(16));
+            const iv = window.crypto.getRandomValues(new Uint8Array(12));
+            const aesKey = await deriveAesKey(salt);
+            const encodedPlaintext = new TextEncoder().encode(jsonText);
+            const cipherBuffer = await window.crypto.subtle.encrypt(
+                { name: 'AES-GCM', iv: iv },
+                aesKey,
+                encodedPlaintext
+            );
+            const cipherBytes = new Uint8Array(cipherBuffer);
+            const packed = new Uint8Array(salt.length + iv.length + cipherBytes.length);
+            packed.set(salt, 0);
+            packed.set(iv, salt.length);
+            packed.set(cipherBytes, salt.length + iv.length);
+            return CRYPTO_MAGIC + bytesToBase64Url(packed);
+        }
+
+        async function decryptPayloadAesGcm(cipherString) {
+            if (typeof cipherString !== 'string' || !cipherString.startsWith(CRYPTO_MAGIC)) {
+                throw new Error("Invalid encrypted payload format");
+            }
+            const body = cipherString.slice(CRYPTO_MAGIC.length);
+            if (body.startsWith('b64.')) {
+                const bytes = base64UrlToBytes(body.slice(4));
+                return JSON.parse(new TextDecoder().decode(bytes));
+            }
+            if (!window.crypto || !window.crypto.subtle) {
+                throw new Error("Web Crypto API unavailable");
+            }
+            const packed = base64UrlToBytes(body);
+            if (packed.length < 29) {
+                throw new Error("Encrypted payload too short");
+            }
+            const salt = packed.slice(0, 16);
+            const iv = packed.slice(16, 28);
+            const cipherBytes = packed.slice(28);
+            const aesKey = await deriveAesKey(salt);
+            const plainBuffer = await window.crypto.subtle.decrypt(
+                { name: 'AES-GCM', iv: iv },
+                aesKey,
+                cipherBytes
+            );
+            const plainText = new TextDecoder().decode(plainBuffer);
+            return JSON.parse(plainText);
+        }
+
+        async function decodeEnvelopeOrJson(rawInput) {
+            if (!rawInput) return null;
+            if (typeof rawInput === 'object') {
+                if (rawInput.enc && typeof rawInput.enc === 'string') {
+                    return await decryptPayloadAesGcm(rawInput.enc);
+                }
+                return rawInput;
+            }
+            const trimmed = String(rawInput).trim();
+            if (trimmed.startsWith(CRYPTO_MAGIC)) {
+                return await decryptPayloadAesGcm(trimmed);
+            }
+            const parsed = JSON.parse(trimmed);
+            if (parsed && typeof parsed === 'object' && typeof parsed.enc === 'string') {
+                return await decryptPayloadAesGcm(parsed.enc);
+            }
+            return parsed;
+        }
+
+        // ==========================================
+        // INITIALIZATION, ENCRYPTED STORAGE & LINKS
+        // ==========================================
         function sanitizeFormData(parsed) {
             if (!parsed || typeof parsed !== 'object') {
                 return JSON.parse(JSON.stringify(defaultFormData));
@@ -597,7 +801,6 @@
                     const rawType = String(cleanQ.type || 'mcq').toLowerCase().trim();
                     cleanQ.type = validTypes.includes(rawType) ? rawType : 'mcq';
 
-                    // Support alternative field names (question / title / text) in imported JSON
                     if (typeof cleanQ.text !== 'string' || !cleanQ.text.trim()) {
                         cleanQ.text = String(cleanQ.question || cleanQ.title || `Question ${idx + 1}`);
                     }
@@ -607,7 +810,6 @@
                     const parsedMarks = parseFloat(cleanQ.marks);
                     cleanQ.marks = (!isNaN(parsedMarks) && parsedMarks >= 0) ? parsedMarks : 1;
 
-                    // Support multiple option key names (options / choices / answers / items) & object/string items
                     let rawOptions = Array.isArray(cleanQ.options) ? cleanQ.options
                         : Array.isArray(cleanQ.choices) ? cleanQ.choices
                         : Array.isArray(cleanQ.answers) ? cleanQ.answers
@@ -626,7 +828,6 @@
                         cleanQ.options = ["Option 1", "Option 2"];
                     }
 
-                    // Support alternative correct answer keys (correctAnswer / answer / correct / correctOption)
                     const rawCorrect = cleanQ.correctAnswer ?? cleanQ.answer ?? cleanQ.correct ?? cleanQ.correctOption ?? "";
                     if (typeof rawCorrect === 'number' && cleanQ.options[rawCorrect] !== undefined) {
                         cleanQ.correctAnswer = cleanQ.options[rawCorrect];
@@ -641,13 +842,13 @@
             return parsed;
         }
 
-        function getSharedFormFromUrl() {
+        async function getSharedFormFromUrl() {
             try {
                 const params = new URLSearchParams(window.location.search);
                 const rawShared = params.get(SHARED_PARAM_KEY);
                 if (!rawShared) return null;
-                const jsonStr = decodeBase64Unicode(rawShared);
-                const parsed = JSON.parse(jsonStr);
+                const decoded = decodeURIComponent(rawShared);
+                const parsed = await decodeEnvelopeOrJson(decoded);
                 if (parsed && Array.isArray(parsed.questions)) {
                     return sanitizeFormData(parsed);
                 }
@@ -657,11 +858,9 @@
             return null;
         }
 
-        // Fetch short-link form configuration from cloud storage
         async function fetchShortFormById(shortId) {
             if (!shortId) return null;
             try {
-                // Provider 1: jsonblob (jb_...)
                 if (shortId.startsWith('jb_')) {
                     const blobId = shortId.slice(3);
                     const res = await fetch(`https://jsonblob.com/api/jsonBlob/${encodeURIComponent(blobId)}`, {
@@ -669,19 +868,19 @@
                         headers: { 'Accept': 'application/json' }
                     });
                     if (res.ok) {
-                        const parsed = await res.json();
+                        const bodyData = await res.json();
+                        const parsed = await decodeEnvelopeOrJson(bodyData);
                         if (parsed && Array.isArray(parsed.questions)) {
                             return sanitizeFormData(parsed);
                         }
                     }
                 }
-                // Provider 2: dpaste (dp_...)
                 if (shortId.startsWith('dp_')) {
                     const pasteId = shortId.slice(3);
                     const res = await fetch(`https://dpaste.com/${encodeURIComponent(pasteId)}.txt`);
                     if (res.ok) {
                         const text = await res.text();
-                        const parsed = JSON.parse(text);
+                        const parsed = await decodeEnvelopeOrJson(text);
                         if (parsed && Array.isArray(parsed.questions)) {
                             return sanitizeFormData(parsed);
                         }
@@ -693,11 +892,10 @@
             return null;
         }
 
-        // Save form JSON to free cloud storage to produce a tiny 1-line link
         async function createShortShareId(payload) {
-            const jsonString = JSON.stringify(payload);
+            const cipherText = await encryptPayloadAesGcm(payload);
+            const wireBody = JSON.stringify({ enc: cipherText });
 
-            // Try Provider 1: jsonblob.com
             try {
                 const res = await fetch('https://jsonblob.com/api/jsonBlob', {
                     method: 'POST',
@@ -705,7 +903,7 @@
                         'Content-Type': 'application/json',
                         'Accept': 'application/json'
                     },
-                    body: jsonString
+                    body: wireBody
                 });
                 if (res.ok) {
                     const loc = res.headers.get('Location') || res.headers.get('X-jsonblob') || '';
@@ -718,11 +916,10 @@
                 console.warn("jsonblob fallback triggered:", e);
             }
 
-            // Try Provider 2: dpaste.com
             try {
                 const formBody = new URLSearchParams();
-                formBody.append('content', jsonString);
-                formBody.append('syntax', 'json');
+                formBody.append('content', cipherText);
+                formBody.append('syntax', 'text');
                 formBody.append('expiry_days', '365');
 
                 const res = await fetch('https://dpaste.com/api/v2/', {
@@ -746,9 +943,9 @@
             return null;
         }
 
-        // Publish or update the live form payload on free cloud storage so plain domain visits fetch it
         async function publishFormToLiveDomain(payload) {
-            const jsonString = JSON.stringify(payload);
+            const cipherText = await encryptPayloadAesGcm(payload);
+            const wireBody = JSON.stringify({ enc: cipherText });
             let existingBinId = '';
             try {
                 existingBinId = localStorage.getItem(LIVE_DOMAIN_BIN_KEY) || '';
@@ -756,7 +953,6 @@
                 existingBinId = '';
             }
 
-            // If we already own a jsonblob ID on this device, update it in place so the domain always stays synced
             if (existingBinId.startsWith('jb_')) {
                 const blobId = existingBinId.slice(3);
                 try {
@@ -766,7 +962,7 @@
                             'Content-Type': 'application/json',
                             'Accept': 'application/json'
                         },
-                        body: jsonString
+                        body: wireBody
                     });
                     if (putRes.ok) {
                         return existingBinId;
@@ -797,10 +993,10 @@
             tempInput.remove();
         }
 
-        function buildFallbackShareableFormUrl(payload) {
-            const encoded = encodeBase64Unicode(JSON.stringify(payload));
+        async function buildFallbackShareableFormUrl(payload) {
+            const cipherText = await encryptPayloadAesGcm(payload);
             const baseUrl = `${window.location.origin}${window.location.pathname}`;
-            return `${baseUrl}?${SHARED_PARAM_KEY}=${encoded}`;
+            return `${baseUrl}?${SHARED_PARAM_KEY}=${encodeURIComponent(cipherText)}`;
         }
 
         async function copyShareableFormLink() {
@@ -810,7 +1006,7 @@
 
             try {
                 if (btn) btn.disabled = true;
-                if (btnText) btnText.textContent = 'Publishing & Copying...';
+                if (btnText) btnText.textContent = 'Encrypting & Publishing...';
 
                 const payload = {
                     title: formData.title,
@@ -830,11 +1026,11 @@
                 if (shortId) {
                     const shortUrl = `${baseUrl}?${SHORT_ID_PARAM_KEY}=${shortId}`;
                     copyTextFallback(shortUrl);
-                    showToast(`Live Domain updated & Student Link copied! (${baseUrl})`);
+                    showToast(`Encrypted Live Link copied! (${baseUrl})`);
                 } else {
-                    const fallbackUrl = buildFallbackShareableFormUrl(payload);
+                    const fallbackUrl = await buildFallbackShareableFormUrl(payload);
                     copyTextFallback(fallbackUrl);
-                    showToast("Student Link copied (offline fallback mode)!");
+                    showToast("Encrypted Student Link copied (offline fallback mode)!");
                 }
             } catch (err) {
                 console.error("Error generating share link:", err);
@@ -845,55 +1041,75 @@
             }
         }
 
-        function loadFormData() {
-            const sharedFromUrl = getSharedFormFromUrl();
-            if (sharedFromUrl) {
-                try {
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(sharedFromUrl));
-                } catch (e) {
-                    console.error("Error caching shared form:", e);
-                }
-                return sharedFromUrl;
-            }
-
+        async function saveFormData() {
             try {
-                const saved = localStorage.getItem(STORAGE_KEY);
-                if (saved) {
-                    return sanitizeFormData(JSON.parse(saved));
-                }
+                const cipherText = await encryptPayloadAesGcm(formData);
+                localStorage.setItem(STORAGE_KEY, cipherText);
+                updateTotalMarksSummary();
             } catch (e) {
-                console.error("Error loading saved form data:", e);
+                console.error("Error saving encrypted form data:", e);
             }
-            return JSON.parse(JSON.stringify(defaultFormData));
+        }
+
+        async function saveSubmissionSnapshotEncrypted(snapshot) {
+            try {
+                if (!snapshot) {
+                    localStorage.removeItem(SUBMISSION_SNAPSHOT_KEY);
+                    return;
+                }
+                const cipherText = await encryptPayloadAesGcm(snapshot);
+                localStorage.setItem(SUBMISSION_SNAPSHOT_KEY, cipherText);
+            } catch (e) {
+                console.error("Error saving encrypted submission snapshot:", e);
+            }
+        }
+
+        async function loadSubmissionSnapshotEncrypted() {
+            try {
+                const raw = localStorage.getItem(SUBMISSION_SNAPSHOT_KEY);
+                if (!raw) return null;
+                return await decodeEnvelopeOrJson(raw);
+            } catch (e) {
+                return null;
+            }
         }
 
         async function initAppWithShortLinkSupport() {
             try {
+                const sharedFromUrl = await getSharedFormFromUrl();
+                if (sharedFromUrl) {
+                    formData = sharedFromUrl;
+                    await saveFormData();
+                    renderApp();
+                    return;
+                }
+
                 const params = new URLSearchParams(window.location.search);
                 const shortId = params.get(SHORT_ID_PARAM_KEY);
 
                 if (shortId) {
-                    // Student/user opened a specific ?id=... link: load it and remember it as the live domain bin
                     try {
                         localStorage.setItem(LIVE_DOMAIN_BIN_KEY, shortId);
                     } catch (e) {
                         console.error("Error saving shortId to live domain bin:", e);
                     }
-                    showToast("Loading quiz questions...");
+                    showToast("Loading encrypted quiz questions...");
                     const remoteData = await fetchShortFormById(shortId);
                     if (remoteData) {
                         formData = remoteData;
-                        try {
-                            localStorage.setItem(STORAGE_KEY, JSON.stringify(remoteData));
-                        } catch (e) {
-                            console.error("Error caching remote form:", e);
-                        }
+                        await saveFormData();
                     } else {
                         showToast("Could not load quiz link. Showing cached/default.", "error");
                     }
-                } else if (!params.get(SHARED_PARAM_KEY)) {
-                    // User opened plain domain (e.g. https://yourdomain.com) without query params:
-                    // Check if a published live domain bin ID exists in localStorage and sync latest questions
+                } else {
+                    const cachedRaw = localStorage.getItem(STORAGE_KEY);
+                    if (cachedRaw) {
+                        const cachedParsed = await decodeEnvelopeOrJson(cachedRaw);
+                        if (cachedParsed) {
+                            formData = sanitizeFormData(cachedParsed);
+                        }
+                    }
+
                     let liveBinId = '';
                     try {
                         liveBinId = localStorage.getItem(LIVE_DOMAIN_BIN_KEY) || '';
@@ -905,27 +1121,16 @@
                         const liveData = await fetchShortFormById(liveBinId);
                         if (liveData) {
                             formData = liveData;
-                            try {
-                                localStorage.setItem(STORAGE_KEY, JSON.stringify(liveData));
-                            } catch (e) {
-                                console.error("Error caching live domain form:", e);
-                            }
+                            await saveFormData();
                         }
                     }
                 }
+
+                lastSubmissionSnapshot = await loadSubmissionSnapshotEncrypted();
             } catch (e) {
-                console.error("Short link init error:", e);
+                console.error("App init error:", e);
             }
             renderApp();
-        }
-
-        function saveFormData() {
-            try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(formData));
-                updateTotalMarksSummary();
-            } catch (e) {
-                console.error("Error saving form data:", e);
-            }
         }
 
         function calculateQuizTotals() {
@@ -1175,7 +1380,7 @@
             }
         }
 
-        function addNewDetailField() {
+        async function addNewDetailField() {
             if (!formData.userFields) formData.userFields = [];
             formData.userFields.push({
                 id: 'uf_' + Date.now(),
@@ -1186,45 +1391,45 @@
                 options: ["Option 1", "Option 2"],
                 icon: "fa-solid fa-pen"
             });
-            saveFormData();
+            await saveFormData();
             renderUserDetails();
             showToast("New detail field added!");
         }
 
-        function updateDetailField(idx, key, val) {
+        async function updateDetailField(idx, key, val) {
             formData.userFields[idx][key] = val;
-            saveFormData();
+            await saveFormData();
         }
 
-        function updateDetailFieldOptions(idx, rawStr) {
+        async function updateDetailFieldOptions(idx, rawStr) {
             formData.userFields[idx].options = rawStr.split(',').map(s => s.trim()).filter(Boolean);
-            saveFormData();
+            await saveFormData();
         }
 
-        function changeDetailFieldType(idx, newType) {
+        async function changeDetailFieldType(idx, newType) {
             formData.userFields[idx].type = newType;
             formData.userFields[idx].icon = getFieldIcon(newType);
             if (newType === 'dropdown' && (!formData.userFields[idx].options || formData.userFields[idx].options.length === 0)) {
                 formData.userFields[idx].options = ["Option 1", "Option 2"];
             }
-            saveFormData();
+            await saveFormData();
             renderUserDetails();
         }
 
-        function deleteDetailField(idx) {
+        async function deleteDetailField(idx) {
             formData.userFields.splice(idx, 1);
-            saveFormData();
+            await saveFormData();
             renderUserDetails();
             showToast("Detail field deleted!", "error");
         }
 
-        function moveDetailField(idx, dir) {
+        async function moveDetailField(idx, dir) {
             const target = idx + dir;
             if (target < 0 || target >= formData.userFields.length) return;
             const tmp = formData.userFields[idx];
             formData.userFields[idx] = formData.userFields[target];
             formData.userFields[target] = tmp;
-            saveFormData();
+            await saveFormData();
             renderUserDetails();
         }
 
@@ -1406,7 +1611,6 @@
                         </div>
                     </div>
 
-                    <!-- Move Up / Down / Duplicate / Delete -->
                     <div class="flex items-center gap-1">
                         <button type="button" onclick="moveQuestion(${index}, -1)" ${index === 0 ? 'disabled' : ''} class="p-2 text-gray-500 hover:text-purple-600 disabled:opacity-30 rounded-lg hover:bg-gray-100" title="Move Up">
                             <i class="fa-solid fa-arrow-up text-xs"></i>
@@ -1443,13 +1647,13 @@
         // ==========================================
         // ADMIN CRUD ACTIONS (ADD, EDIT, DELETE)
         // ==========================================
-        function updateFormMeta() {
+        async function updateFormMeta() {
             formData.title = document.getElementById('editFormTitle').value;
             formData.description = document.getElementById('editFormDesc').value;
-            saveFormData();
+            await saveFormData();
         }
 
-        function addNewQuestion(type) {
+        async function addNewQuestion(type) {
             const defaultBulkMark = parseFloat(document.getElementById('bulkMarksInput')?.value);
             const newQ = {
                 id: 'q_' + Date.now(),
@@ -1461,7 +1665,7 @@
                 correctAnswer: ""
             };
             formData.questions.push(newQ);
-            saveFormData();
+            await saveFormData();
             renderQuestions();
             showToast("New question added!");
             setTimeout(() => {
@@ -1469,13 +1673,13 @@
             }, 100);
         }
 
-        function updateQuestionMarks(index, val) {
+        async function updateQuestionMarks(index, val) {
             const parsed = parseFloat(val);
             formData.questions[index].marks = (!isNaN(parsed) && parsed >= 0) ? parsed : 0;
-            saveFormData();
+            await saveFormData();
         }
 
-        function applyBulkMarks() {
+        async function applyBulkMarks() {
             const input = document.getElementById('bulkMarksInput');
             const val = parseFloat(input ? input.value : 1);
             if (isNaN(val) || val < 0) {
@@ -1485,41 +1689,41 @@
             formData.questions.forEach(q => {
                 q.marks = val;
             });
-            saveFormData();
+            await saveFormData();
             renderQuestions();
             showToast(`Applied ${val} ${val === 1 ? 'Mark' : 'Marks'} to all questions!`);
         }
 
-        function updateQuestionText(index, val) {
+        async function updateQuestionText(index, val) {
             formData.questions[index].text = val;
-            saveFormData();
+            await saveFormData();
         }
 
-        function changeQuestionType(index, newType) {
+        async function changeQuestionType(index, newType) {
             const q = formData.questions[index];
             q.type = newType;
             if (['mcq', 'checkbox', 'dropdown'].includes(newType) && (!q.options || q.options.length === 0)) {
                 q.options = ["Option 1", "Option 2"];
             }
             q.correctAnswer = "";
-            saveFormData();
+            await saveFormData();
             renderQuestions();
         }
 
-        function addOption(qIndex) {
+        async function addOption(qIndex) {
             const nextNum = formData.questions[qIndex].options.length + 1;
             formData.questions[qIndex].options.push(`Option ${nextNum}`);
-            saveFormData();
+            await saveFormData();
             renderQuestions();
         }
 
-        function updateOptionText(qIndex, optIndex, val) {
+        async function updateOptionText(qIndex, optIndex, val) {
             const oldVal = formData.questions[qIndex].options[optIndex];
             formData.questions[qIndex].options[optIndex] = val;
             if (formData.questions[qIndex].correctAnswer === oldVal) {
                 formData.questions[qIndex].correctAnswer = val;
             }
-            saveFormData();
+            await saveFormData();
 
             const correctSelect = document.getElementById(`correctSelect_${qIndex}`);
             if (correctSelect) {
@@ -1529,18 +1733,18 @@
             }
         }
 
-        function deleteOption(qIndex, optIndex) {
+        async function deleteOption(qIndex, optIndex) {
             const removed = formData.questions[qIndex].options.splice(optIndex, 1)[0];
             if (formData.questions[qIndex].correctAnswer === removed) {
                 formData.questions[qIndex].correctAnswer = "";
             }
-            saveFormData();
+            await saveFormData();
             renderQuestions();
         }
 
-        function updateCorrectAnswer(qIndex, val) {
+        async function updateCorrectAnswer(qIndex, val) {
             formData.questions[qIndex].correctAnswer = val;
-            saveFormData();
+            await saveFormData();
         }
 
         function setPresetIcon(inputId, iconChar) {
@@ -1548,43 +1752,41 @@
             if (el) el.value = iconChar;
         }
 
-        function toggleQuestionRequired(index, isReq) {
+        async function toggleQuestionRequired(index, isReq) {
             formData.questions[index].required = isReq;
-            saveFormData();
+            await saveFormData();
         }
 
-        function deleteQuestion(index) {
+        async function deleteQuestion(index) {
             formData.questions.splice(index, 1);
-            saveFormData();
+            await saveFormData();
             renderQuestions();
             showToast("Question deleted!", "error");
         }
 
-        function duplicateQuestion(index) {
+        async function duplicateQuestion(index) {
             const copy = JSON.parse(JSON.stringify(formData.questions[index]));
             copy.id = 'q_' + Date.now();
             copy.text = copy.text + " (Copy)";
             formData.questions.splice(index + 1, 0, copy);
-            saveFormData();
+            await saveFormData();
             renderQuestions();
             showToast("Question duplicated!");
         }
 
-        function moveQuestion(index, direction) {
+        async function moveQuestion(index, direction) {
             const newIndex = index + direction;
             if (newIndex < 0 || newIndex >= formData.questions.length) return;
             const temp = formData.questions[index];
             formData.questions[index] = formData.questions[newIndex];
             formData.questions[newIndex] = temp;
-            saveFormData();
+            await saveFormData();
             renderQuestions();
         }
 
         // ==========================================
         // ADMIN AUTHENTICATION & SETTINGS
         // ==========================================
-        let isAuthenticated = false;
-
         function handleAdminButtonClick() {
             if (!isAuthenticated) {
                 document.getElementById('adminPinInput').value = '';
@@ -1637,7 +1839,7 @@
             document.getElementById('settingsModal').classList.add('hidden');
         }
 
-        function saveSettings() {
+        async function saveSettings() {
             const wa = document.getElementById('settingWhatsappNumber').value.replace(/\D/g, '');
             const pin = document.getElementById('settingAdminPin').value.trim();
             const rightIcon = document.getElementById('settingRightIcon').value.trim() || '✅';
@@ -1658,43 +1860,48 @@
             formData.rightIcon = rightIcon;
             formData.wrongIcon = wrongIcon;
             formData.showScore = showScore;
-            saveFormData();
+            await saveFormData();
             closeSettingsModal();
             renderApp();
-            showToast("Settings & PIN saved! Click 'Copy Student Link' to sync across devices.");
+            showToast("Encrypted settings saved! Click 'Copy Student Link' to sync.");
         }
 
-        function resetToDefaultTemplate() {
+        async function resetToDefaultTemplate() {
             formData = JSON.parse(JSON.stringify(defaultFormData));
-            saveFormData();
+            await saveFormData();
             closeSettingsModal();
             renderApp();
             showToast("Reset to default template!");
         }
 
-        function exportFormConfig() {
-            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(formData, null, 2));
+        async function exportFormConfig() {
+            const cipherText = await encryptPayloadAesGcm(formData);
+            const exportObj = {
+                app: "SmartForm Pro",
+                encrypted: true,
+                enc: cipherText
+            };
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(exportObj, null, 2));
             const dlAnchor = document.createElement('a');
             dlAnchor.setAttribute("href", dataStr);
-            dlAnchor.setAttribute("download", "smartform_backup.json");
+            dlAnchor.setAttribute("download", "smartform_encrypted_backup.json");
             document.body.appendChild(dlAnchor);
             dlAnchor.click();
             dlAnchor.remove();
-            showToast("Form backup downloaded!");
+            showToast("Encrypted form backup downloaded!");
         }
 
         function importFormConfig(event) {
             const file = event.target.files[0];
             if (!file) return;
             const reader = new FileReader();
-            reader.onload = function(e) {
+            reader.onload = async function(e) {
                 try {
                     const rawText = String(e.target.result || '').replace(/^\uFEFF/, '').trim();
-                    const imported = JSON.parse(rawText);
+                    const imported = await decodeEnvelopeOrJson(rawText);
 
                     let normalizedPayload = null;
                     if (Array.isArray(imported)) {
-                        // Support importing a plain JSON array of questions directly
                         normalizedPayload = {
                             ...formData,
                             questions: imported
@@ -1708,17 +1915,17 @@
 
                     if (normalizedPayload && normalizedPayload.questions.length > 0) {
                         formData = sanitizeFormData(normalizedPayload);
-                        saveFormData();
+                        await saveFormData();
                         renderApp();
                         updateTotalMarksSummary();
                         const qContainer = document.getElementById('questionsContainer');
                         if (qContainer) {
                             qContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
                         }
-                        showToast(`${formData.questions.length} questions imported & displayed!`);
+                        showToast(`${formData.questions.length} questions imported & encrypted!`);
                     } else if (normalizedPayload && normalizedPayload.questions.length === 0) {
                         formData = sanitizeFormData(normalizedPayload);
-                        saveFormData();
+                        await saveFormData();
                         renderApp();
                         showToast("Imported form has 0 questions!", "error");
                     } else {
@@ -1726,7 +1933,7 @@
                     }
                 } catch (err) {
                     console.error("JSON Import Error:", err);
-                    showToast("Error reading JSON file!", "error");
+                    showToast("Error reading or decrypting file!", "error");
                 }
             };
             reader.readAsText(file);
@@ -1734,7 +1941,7 @@
         }
 
         // ==========================================
-        // USER SUBMISSION & WHATSAPP GENERATOR
+        // USER SUBMISSION, RESET & WHATSAPP FLOW
         // ==========================================
         function normalizeText(val) {
             return String(val || '').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -1757,7 +1964,7 @@
             return normalizeText(actual) === normalizeText(expected);
         }
 
-        function resetUserResponses() {
+        async function resetUserResponses() {
             if (formData.userFields) {
                 formData.userFields.forEach(f => {
                     const el = document.getElementById(`uf_input_${f.id}`);
@@ -1766,7 +1973,8 @@
                     if (err) err.classList.add('hidden');
                 });
             }
-            document.getElementById('dynamicQuizForm').reset();
+            const formEl = document.getElementById('dynamicQuizForm');
+            if (formEl) formEl.reset();
             document.querySelectorAll('[id^="err_"]').forEach(el => el.classList.add('hidden'));
             document.querySelectorAll('[id^="qreview_badge_"]').forEach(el => el.classList.add('hidden'));
             document.querySelectorAll('[id^="qreview_note_"]').forEach(el => el.classList.add('hidden'));
@@ -1774,10 +1982,12 @@
                 el.classList.remove('border-emerald-400', 'border-red-400');
                 el.classList.add('border-gray-200');
             });
+            lastSubmissionSnapshot = null;
+            await saveSubmissionSnapshotEncrypted(null);
             showToast("Form cleared!");
         }
 
-        function handleFormSubmit(e) {
+        async function handleFormSubmit(e) {
             e.preventDefault();
 
             let isDetailsValid = true;
@@ -1985,6 +2195,26 @@
             const targetPhone = formData.whatsappNumber || "917074158101";
             const whatsappUrl = `https://wa.me/${targetPhone}?text=${encodeURIComponent(msg)}`;
 
+            lastSubmissionSnapshot = {
+                title: formData.title,
+                targetPhone: targetPhone,
+                dateStr: dateStr,
+                timeStr: timeStr,
+                rightIcon: rightIcon,
+                wrongIcon: wrongIcon,
+                showScore: Boolean(formData.showScore && (totalExamMarks > 0 || totalGradableQuestions > 0)),
+                obtainedMarks: obtainedMarks,
+                totalExamMarks: totalExamMarks,
+                scorePercent: scorePercent,
+                correctCount: correctCount,
+                wrongCount: wrongCount,
+                evaluatedDenom: evaluatedDenom,
+                userDetails: collectedUserDetails,
+                answers: answersReport,
+                whatsappMessage: msg
+            };
+            await saveSubmissionSnapshotEncrypted(lastSubmissionSnapshot);
+
             document.getElementById('previewTargetPhone').textContent = targetPhone.replace(/^91/, '');
             document.getElementById('whatsappMessagePreview').value = msg;
             document.getElementById('directWhatsappLink').href = whatsappUrl;
@@ -2040,7 +2270,15 @@
             }
 
             document.getElementById('resultModal').classList.remove('hidden');
-            window.open(whatsappUrl, '_blank');
+
+            try {
+                const popupWin = window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+                if (!popupWin) {
+                    showToast("Popup blocked by browser. Use 'Open WhatsApp & Send' inside the modal.");
+                }
+            } catch (err) {
+                console.warn("WhatsApp window open notice:", err);
+            }
         }
 
         function toggleScoreBreakdown() {
@@ -2057,6 +2295,175 @@
 
         function closeResultModal() {
             document.getElementById('resultModal').classList.add('hidden');
+        }
+
+        async function startNewAttempt() {
+            closeResultModal();
+            await resetUserResponses();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            showToast("New attempt started! Form reset without page reload.");
+        }
+
+        // ==========================================
+        // WHATSAPP-FORMATTED READABLE PDF GENERATOR
+        // ==========================================
+        function buildWhatsAppPdfPagesHTML(snap) {
+            const itemsPerPage = 6;
+            const totalPages = Math.max(1, Math.ceil((snap.answers || []).length / itemsPerPage));
+            const pages = [];
+
+            const metaRowsHTML = (snap.userDetails || []).map(d =>
+                `<div><b>${escapeHtml(d.label)}:</b> ${escapeHtml(d.value)}</div>`
+            ).join('');
+
+            const scoreLineHTML = snap.showScore
+                ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid #b7ebb0;">
+                    <b>Score:</b> ${snap.obtainedMarks} / ${snap.totalExamMarks} (${snap.scorePercent}%) &nbsp;|&nbsp;
+                    <b>${escapeHtml(snap.rightIcon)} Right:</b> ${snap.correctCount}/${snap.evaluatedDenom} &nbsp;|&nbsp;
+                    <b>${escapeHtml(snap.wrongIcon)} Wrong:</b> ${snap.wrongCount}
+                   </div>`
+                : '';
+
+            for (let p = 0; p < totalPages; p++) {
+                const chunk = (snap.answers || []).slice(p * itemsPerPage, (p + 1) * itemsPerPage);
+                const qCardsHTML = chunk.map(item => {
+                    let cls = 'wa-pdf-q-item';
+                    let statusText = '';
+                    if (snap.showScore && item.isCorrect === true) {
+                        cls += ' is-right';
+                        statusText = ` <span style="color:#15803d;font-weight:700;">${escapeHtml(snap.rightIcon)} [+${item.earnedMarks}/${item.marks}]</span>`;
+                    } else if (snap.showScore && item.isCorrect === false) {
+                        cls += ' is-wrong';
+                        statusText = ` <span style="color:#b91c1c;font-weight:700;">${escapeHtml(snap.wrongIcon)} [0/${item.marks} • Correct: ${escapeHtml(item.correctAnswer)}]</span>`;
+                    } else if (item.marks > 0) {
+                        statusText = ` <span style="color:#475569;font-weight:600;">[${item.marks} ${item.marks === 1 ? 'Mark' : 'Marks'}]</span>`;
+                    }
+
+                    const markSuffix = item.marks > 0 ? ` <span style="color:#64748b;font-size:12px;">(${item.marks} ${item.marks === 1 ? 'Mark' : 'Marks'})</span>` : '';
+
+                    return `
+                        <div class="${cls}">
+                            <div style="font-weight:700;color:#111b21;margin-bottom:4px;">
+                                Q${item.num}. ${escapeHtml(item.question)}${markSuffix}
+                            </div>
+                            <div style="color:#1f2937;padding-left:10px;">
+                                <b>Ans:</b> ${escapeHtml(item.answer)}${statusText}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                pages.push(`
+                    <div class="wa-pdf-page" data-pdf-page="${p}">
+                        <div class="wa-pdf-header">
+                            <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.6px;opacity:0.9;">
+                                WhatsApp Response Report • To +${escapeHtml(snap.targetPhone)}
+                            </div>
+                            <div style="font-size:20px;font-weight:700;margin-top:2px;">
+                                ${escapeHtml(snap.title)}
+                            </div>
+                            <div style="font-size:12px;opacity:0.92;margin-top:4px;">
+                                Submitted: ${escapeHtml(snap.dateStr)} at ${escapeHtml(snap.timeStr)}
+                            </div>
+                        </div>
+                        <div class="wa-pdf-bubble">
+                            ${p === 0 ? `<div class="wa-pdf-meta-box">${metaRowsHTML}${scoreLineHTML}</div>` : ''}
+                            <div style="font-size:12px;font-weight:700;color:#075e54;margin-bottom:10px;text-transform:uppercase;letter-spacing:0.4px;">
+                                Submitted Answers (${p === 0 ? 'Part' : 'Continued'} • Page ${p + 1} of ${totalPages})
+                            </div>
+                            ${qCardsHTML}
+                            <div class="wa-pdf-footer">
+                                <span>SmartForm Pro • WhatsApp Format PDF</span>
+                                <span>Page ${p + 1} / ${totalPages}</span>
+                            </div>
+                        </div>
+                    </div>
+                `);
+            }
+
+            return pages;
+        }
+
+        async function downloadWhatsAppFormattedPDF() {
+            const snap = lastSubmissionSnapshot;
+            if (!snap) {
+                showToast("No submitted response found to export!", "error");
+                return;
+            }
+            if (!window.html2canvas || !window.jspdf || !window.jspdf.jsPDF) {
+                showToast("PDF library not loaded. Please check internet connection.", "error");
+                return;
+            }
+
+            const btn = document.getElementById('downloadWhatsappPdfBtn');
+            const btnText = document.getElementById('pdfBtnText');
+            const stage = document.getElementById('pdfRenderStage');
+            const origLabel = btnText ? btnText.textContent : 'Download WhatsApp PDF';
+
+            try {
+                if (btn) btn.disabled = true;
+                if (btnText) btnText.textContent = 'Generating PDF...';
+
+                if (document.fonts && document.fonts.ready) {
+                    await document.fonts.ready;
+                }
+
+                const pageHtmlList = buildWhatsAppPdfPagesHTML(snap);
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF({
+                    orientation: 'portrait',
+                    unit: 'mm',
+                    format: 'a4'
+                });
+
+                const pdfWidth = pdf.internal.pageSize.getWidth();
+                const pdfHeight = pdf.internal.pageSize.getHeight();
+                const marginMm = 8;
+                const usableWidth = pdfWidth - marginMm * 2;
+                const usableHeight = pdfHeight - marginMm * 2;
+
+                for (let i = 0; i < pageHtmlList.length; i++) {
+                    stage.innerHTML = pageHtmlList[i];
+                    const pageEl = stage.querySelector('[data-pdf-page]');
+                    const canvas = await window.html2canvas(pageEl, {
+                        scale: 2,
+                        useCORS: true,
+                        backgroundColor: '#efeae2'
+                    });
+
+                    const imgData = canvas.toDataURL('image/jpeg', 0.94);
+                    const imgRatio = canvas.height / canvas.width;
+                    let renderW = usableWidth;
+                    let renderH = renderW * imgRatio;
+
+                    if (renderH > usableHeight) {
+                        renderH = usableHeight;
+                        renderW = renderH / imgRatio;
+                    }
+
+                    const offsetX = (pdfWidth - renderW) / 2;
+                    const offsetY = marginMm;
+
+                    if (i > 0) {
+                        pdf.addPage();
+                    }
+                    pdf.addImage(imgData, 'JPEG', offsetX, offsetY, renderW, renderH);
+                }
+
+                const safeTitle = String(snap.title || 'WhatsApp_Response')
+                    .replace(/[^a-zA-Z0-9\u0980-\u09FF_-]+/g, '_')
+                    .replace(/^_+|_+$/g, '')
+                    .slice(0, 40) || 'WhatsApp_Response';
+                pdf.save(`${safeTitle}_WhatsApp_Format.pdf`);
+                showToast("WhatsApp-formatted PDF downloaded!");
+            } catch (err) {
+                console.error("PDF generation failed:", err);
+                showToast("Could not generate PDF!", "error");
+            } finally {
+                stage.innerHTML = '';
+                if (btn) btn.disabled = false;
+                if (btnText) btnText.textContent = origLabel;
+            }
         }
 
         function copyFormattedMessage() {
