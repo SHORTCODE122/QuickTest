@@ -1,0 +1,2085 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartForm Pro - MCQ & WhatsApp Form</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Hind Siliguri (for crisp Bengali & English typography) -->
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', 'Hind Siliguri', sans-serif;
+            background-color: #f0ebf8;
+        }
+        /* Smooth custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #c4b5fd;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #8b5cf6;
+        }
+        .form-card {
+            transition: all 0.2s ease-in-out;
+        }
+        .form-card:focus-within {
+            border-left: 5px solid #673ab7;
+            box-shadow: 0 4px 20px rgba(103, 58, 183, 0.12);
+        }
+        .option-hover:hover {
+            background-color: #f8f5ff;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen text-gray-800 pb-16">
+
+    <!-- Top Navigation Bar -->
+    <nav class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-purple-100 shadow-sm">
+        <div class="max-w-4xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-purple-600 to-indigo-600 flex items-center justify-center text-white shadow-md">
+                    <i class="fa-solid fa-file-signature text-lg"></i>
+                </div>
+                <div>
+                    <span class="font-bold text-lg text-gray-900 tracking-tight">SmartForm</span>
+                    <span class="text-xs bg-purple-100 text-purple-700 font-semibold px-2 py-0.5 rounded-full ml-1">PRO</span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <!-- Mode Indicator Badge -->
+                <span id="modeBadge" class="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    User Mode (Live)
+                </span>
+
+                <!-- Admin Toggle / Login Button -->
+                <button id="adminToggleBtn" onclick="handleAdminButtonClick()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm bg-gray-900 text-white hover:bg-gray-800 active:scale-95">
+                    <i class="fa-solid fa-lock text-xs text-purple-300"></i>
+                    <span id="adminBtnText">Owner Login</span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Container -->
+    <main class="max-w-3xl mx-auto px-4 pt-6 sm:pt-8">
+
+        <!-- ADMIN PANEL TOOLBAR (Visible only when logged in as Owner) -->
+        <div id="adminToolbar" class="hidden mb-6 bg-white rounded-2xl shadow-md border border-purple-200 p-4 sm:p-5 animate-fade-in">
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-gray-100">
+                <div class="flex items-center gap-2">
+                    <span class="p-2 bg-purple-100 text-purple-700 rounded-lg">
+                        <i class="fa-solid fa-screwdriver-wrench"></i>
+                    </span>
+                    <div>
+                        <h2 class="font-bold text-gray-900 text-base">Owner Control Panel</h2>
+                        <p class="text-xs text-gray-500">Add, edit, delete questions & configure WhatsApp settings</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="openSettingsModal()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-gear"></i> Settings & PIN
+                    </button>
+                    <button id="copyStudentLinkBtn" onclick="copyShareableFormLink()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-purple-600 text-white hover:bg-purple-700 shadow-sm transition flex items-center gap-1.5" title="Generate & Copy Short 1-Line Student Link">
+                        <i class="fa-solid fa-link"></i> <span id="copyLinkBtnText">Copy Student Link</span>
+                    </button>
+                    <button onclick="exportFormConfig()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition flex items-center gap-1.5" title="Download Form Backup">
+                        <i class="fa-solid fa-download"></i> Export
+                    </button>
+                    <label class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 transition flex items-center gap-1.5 cursor-pointer" title="Restore Form Backup">
+                        <i class="fa-solid fa-upload"></i> Import
+                        <input type="file" id="importFileInput" accept=".json" class="hidden" onchange="importFormConfig(event)">
+                    </label>
+                    <button onclick="logoutAdmin()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-right-from-bracket"></i> Exit Admin
+                    </button>
+                </div>
+            </div>
+
+            <!-- Bulk Marks Setter & Live Total Summary (Owner Mode) -->
+            <div class="py-3 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2 text-xs font-semibold text-purple-800 bg-purple-50 px-3 py-1.5 rounded-lg border border-purple-200">
+                    <i class="fa-solid fa-calculator text-purple-600"></i>
+                    <span id="adminTotalStats">Total Questions: 0 | Total Marks: 0</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <label for="bulkMarksInput" class="text-xs font-semibold text-gray-600">Set Marks for All:</label>
+                    <input type="number" id="bulkMarksInput" min="0" step="0.5" value="1" class="w-16 px-2 py-1 text-xs font-bold text-center border border-gray-300 rounded-lg focus:border-purple-500 outline-none">
+                    <button type="button" onclick="applyBulkMarks()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-purple-600 hover:bg-purple-700 text-white transition shadow-sm">
+                        Apply to All
+                    </button>
+                </div>
+            </div>
+
+            <!-- Quick Add Question Buttons -->
+            <div class="pt-4">
+                <p class="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2.5">Add New Question Type:</p>
+                <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                    <button onclick="addNewQuestion('mcq')" class="flex flex-col items-center justify-center p-2.5 rounded-xl border border-purple-200 bg-purple-50/50 hover:bg-purple-100 text-purple-800 transition text-xs font-semibold gap-1">
+                        <i class="fa-regular fa-circle-dot text-base text-purple-600"></i>
+                        <span>MCQ (Single)</span>
+                    </button>
+                    <button onclick="addNewQuestion('checkbox')" class="flex flex-col items-center justify-center p-2.5 rounded-xl border border-indigo-200 bg-indigo-50/50 hover:bg-indigo-100 text-indigo-800 transition text-xs font-semibold gap-1">
+                        <i class="fa-regular fa-square-check text-base text-indigo-600"></i>
+                        <span>Checkbox (Multi)</span>
+                    </button>
+                    <button onclick="addNewQuestion('short')" class="flex flex-col items-center justify-center p-2.5 rounded-xl border border-blue-200 bg-blue-50/50 hover:bg-blue-100 text-blue-800 transition text-xs font-semibold gap-1">
+                        <i class="fa-solid fa-minus text-base text-blue-600"></i>
+                        <span>Short Answer</span>
+                    </button>
+                    <button onclick="addNewQuestion('paragraph')" class="flex flex-col items-center justify-center p-2.5 rounded-xl border border-teal-200 bg-teal-50/50 hover:bg-teal-100 text-teal-800 transition text-xs font-semibold gap-1">
+                        <i class="fa-solid fa-align-left text-base text-teal-600"></i>
+                        <span>Paragraph</span>
+                    </button>
+                    <button onclick="addNewQuestion('dropdown')" class="col-span-2 sm:col-span-1 flex flex-col items-center justify-center p-2.5 rounded-xl border border-pink-200 bg-pink-50/50 hover:bg-pink-100 text-pink-800 transition text-xs font-semibold gap-1">
+                        <i class="fa-solid fa-caret-down text-base text-pink-600"></i>
+                        <span>Dropdown</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- FORM HEADER CARD (Google Form Top Accent Banner) -->
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden mb-5">
+            <div class="h-3 bg-gradient-to-r from-purple-700 via-indigo-600 to-purple-500"></div>
+            <div class="p-6 sm:p-8">
+                <!-- Editable in Admin Mode, Static in User Mode -->
+                <div id="headerViewMode">
+                    <div class="flex items-start justify-between gap-4">
+                        <h1 id="displayFormTitle" class="text-2xl sm:text-3xl font-bold text-gray-900 leading-tight"></h1>
+                        <span id="quizModeIndicator" class="hidden shrink-0 px-3 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-700 border border-purple-200">
+                            <i class="fa-solid fa-award mr-1"></i> <span id="headerTotalBadgeText">Quiz Mode</span>
+                        </span>
+                    </div>
+                    <p id="displayFormDesc" class="mt-3 text-gray-600 text-sm sm:text-base whitespace-pre-line leading-relaxed"></p>
+                    <div class="mt-4 pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between text-xs text-gray-500 gap-2">
+                        <span><span class="text-red-500 font-bold">*</span> Indicates required question</span>
+                        <span class="inline-flex items-center gap-1.5 text-emerald-700 font-medium bg-emerald-50 px-2.5 py-1 rounded-full">
+                            <i class="fa-brands fa-whatsapp text-sm"></i> Direct WhatsApp Submission Active
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Admin Header Editor -->
+                <div id="headerEditMode" class="hidden space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Form Title (ফর্মের শিরোনাম)</label>
+                        <input type="text" id="editFormTitle" oninput="updateFormMeta()" class="w-full text-xl sm:text-2xl font-bold text-gray-900 border-b-2 border-purple-300 focus:border-purple-600 outline-none py-1.5 bg-purple-50/30 px-2 rounded-t-md" placeholder="Enter Form Title">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Form Description / Instructions (বিবরণ)</label>
+                        <textarea id="editFormDesc" rows="2" oninput="updateFormMeta()" class="w-full text-sm text-gray-700 border border-gray-300 focus:border-purple-600 outline-none p-2.5 rounded-lg bg-gray-50/50" placeholder="Enter instructions or details for students/users..."></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- USER / CANDIDATE DETAILS SECTION -->
+        <div id="userDetailsSection" class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 sm:p-7 mb-5 form-card">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div class="flex items-center gap-2">
+                    <span class="w-7 h-7 rounded-full bg-purple-100 text-purple-700 flex items-center justify-center text-xs font-bold">
+                        <i class="fa-solid fa-user"></i>
+                    </span>
+                    <h2 class="text-base sm:text-lg font-bold text-gray-900">Your Personal Details <span class="text-red-500">*</span></h2>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="userDetailsSubtitle" class="text-xs text-gray-400">Sent with your answers</span>
+                    <button type="button" id="addDetailFieldBtn" onclick="addNewDetailField()" class="hidden px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-600 text-white hover:bg-purple-700 shadow-sm transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-plus"></i> Add Detail Field
+                    </button>
+                </div>
+            </div>
+
+            <!-- Dynamic User Details Container -->
+            <div id="userDetailsContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <!-- Dynamically rendered User Detail fields (View & Admin Edit modes) -->
+            </div>
+        </div>
+
+        <!-- QUESTIONS CONTAINER -->
+        <form id="dynamicQuizForm" onsubmit="handleFormSubmit(event)" novalidate>
+            <div id="questionsContainer" class="space-y-5">
+                <!-- Questions will be dynamically injected here -->
+            </div>
+
+            <!-- Empty State when no questions exist -->
+            <div id="emptyQuestionsState" class="hidden bg-white rounded-2xl border border-dashed border-gray-300 p-10 text-center my-5">
+                <div class="w-14 h-14 bg-purple-50 text-purple-600 rounded-full flex items-center justify-center mx-auto mb-3 text-2xl">
+                    <i class="fa-regular fa-folder-open"></i>
+                </div>
+                <h3 class="font-bold text-gray-800 text-lg">No Questions Added Yet</h3>
+                <p class="text-sm text-gray-500 mt-1">Owner can login to add MCQ, Checkbox, or Text questions.</p>
+            </div>
+
+            <!-- FORM SUBMIT FOOTER (User Mode) -->
+            <div id="userSubmitSection" class="mt-7 bg-white rounded-2xl shadow-sm border border-gray-200 p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <button type="button" onclick="resetUserResponses()" class="w-full sm:w-auto px-4 py-2.5 text-sm font-medium text-purple-700 hover:bg-purple-50 rounded-xl transition">
+                    <i class="fa-solid fa-rotate-left mr-1.5"></i> Clear Form
+                </button>
+
+                <button type="submit" class="w-full sm:w-auto px-7 py-3.5 rounded-xl font-bold text-white bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-700 hover:to-green-700 shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2.5 transition transform active:scale-95 text-base">
+                    <i class="fa-brands fa-whatsapp text-xl"></i>
+                    <span>Submit & Send to WhatsApp</span>
+                </button>
+            </div>
+        </form>
+
+        <!-- SUBMISSION SUCCESS & SCORE MODAL / RESULT CARD -->
+        <div id="resultModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+            <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden animate-fade-in my-auto">
+                <div class="bg-gradient-to-r from-emerald-600 to-teal-600 p-5 text-white text-center relative">
+                    <button onclick="closeResultModal()" class="absolute top-4 right-4 text-white/80 hover:text-white w-8 h-8 rounded-full bg-black/10 flex items-center justify-center">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                    <div class="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-2 text-2xl">
+                        <i class="fa-brands fa-whatsapp"></i>
+                    </div>
+                    <h3 class="text-lg sm:text-xl font-bold">Response Ready for WhatsApp!</h3>
+                    <p class="text-emerald-100 text-xs mt-0.5">Click below if WhatsApp didn't open automatically</p>
+                </div>
+
+                <div class="p-5 sm:p-6 space-y-4 max-h-[78vh] overflow-y-auto">
+                    <!-- Score Card (Shown if Quiz Scoring is enabled) -->
+                    <div id="scoreSummaryBox" class="hidden bg-gradient-to-br from-purple-50 to-indigo-50 border border-purple-200 rounded-2xl p-4 sm:p-5 text-center shadow-inner">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-purple-700"><i class="fa-solid fa-trophy text-amber-500 mr-1"></i> Scorecard Result</span>
+                            <span id="performanceBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Excellent!</span>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 my-2">
+                            <div class="bg-white/90 rounded-xl p-3 border border-purple-100 shadow-sm">
+                                <p class="text-[11px] font-semibold text-gray-500 uppercase">Total Score</p>
+                                <div class="text-xl sm:text-2xl font-extrabold text-purple-900 mt-0.5" id="scoreDisplayText">0 / 0</div>
+                            </div>
+                            <div class="bg-white/90 rounded-xl p-3 border border-purple-100 shadow-sm">
+                                <p class="text-[11px] font-semibold text-gray-500 uppercase">Percentage</p>
+                                <div class="text-xl sm:text-2xl font-extrabold text-indigo-700 mt-0.5" id="scorePercentageValue">0%</div>
+                            </div>
+                            <div class="col-span-2 sm:col-span-1 bg-white/90 rounded-xl p-3 border border-purple-100 shadow-sm">
+                                <p class="text-[11px] font-semibold text-gray-500 uppercase">Correct / Wrong</p>
+                                <div class="text-sm sm:text-base font-extrabold text-gray-800 mt-1" id="correctWrongCountsText">0 / 0</div>
+                            </div>
+                        </div>
+                        <!-- Visual Progress Bar -->
+                        <div class="w-full bg-purple-200/70 rounded-full h-2.5 mt-3 overflow-hidden">
+                            <div id="scoreProgressBar" class="bg-gradient-to-r from-purple-600 to-emerald-500 h-2.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                        <p class="text-xs text-purple-700 mt-2 font-medium" id="scorePercentageText">Great job!</p>
+
+                        <!-- Question-by-Question Breakdown Toggle -->
+                        <div class="mt-3 pt-3 border-t border-purple-200/60 text-left">
+                            <button type="button" onclick="toggleScoreBreakdown()" class="w-full flex items-center justify-between text-xs font-bold text-purple-800 hover:text-purple-950">
+                                <span><i class="fa-solid fa-list-check mr-1.5"></i> Question-wise Marks Breakdown</span>
+                                <i id="breakdownChevron" class="fa-solid fa-chevron-down transition-transform"></i>
+                            </button>
+                            <div id="scoreBreakdownList" class="mt-2.5 space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                                <!-- Injected dynamically -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Formatted Message Preview -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-xs font-semibold text-gray-500 uppercase">Message Preview (To: +91 <span id="previewTargetPhone">7074158101</span>)</span>
+                            <button onclick="copyFormattedMessage()" class="text-xs font-semibold text-purple-600 hover:text-purple-800 flex items-center gap-1">
+                                <i class="fa-regular fa-copy"></i> Copy Text
+                            </button>
+                        </div>
+                        <textarea id="whatsappMessagePreview" readonly rows="5" class="w-full text-xs font-mono bg-gray-50 border border-gray-200 rounded-xl p-3 text-gray-700 focus:outline-none"></textarea>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+                        <a id="directWhatsappLink" href="#" target="_blank" rel="noopener noreferrer" class="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm text-center shadow-md flex items-center justify-center gap-2 transition">
+                            <i class="fa-brands fa-whatsapp text-lg"></i>
+                            <span>Open WhatsApp & Send</span>
+                        </a>
+                        <button onclick="closeResultModal()" class="py-3 px-4 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold text-sm transition">
+                            Close
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- OWNER LOGIN MODAL -->
+        <div id="adminLoginModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl p-6 animate-fade-in">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center">
+                            <i class="fa-solid fa-shield-halved text-lg"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-gray-900">Owner Verification</h3>
+                            <p class="text-xs text-gray-500">Enter Admin PIN to edit questions</p>
+                        </div>
+                    </div>
+                    <button onclick="closeAdminLoginModal()" class="text-gray-400 hover:text-gray-600">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+
+                <form onsubmit="verifyAdminPin(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Admin Secret PIN</label>
+                        <input type="password" id="adminPinInput" maxlength="10" placeholder="Enter PIN (Default: 1234)" class="w-full text-center tracking-widest text-lg font-bold py-2.5 px-4 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none">
+                        <p id="pinErrorMsg" class="hidden text-xs text-red-600 mt-1.5 font-medium"><i class="fa-solid fa-circle-exclamation mr-1"></i> Incorrect PIN! Please try again.</p>
+                    </div>
+
+                    <div class="bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-xs text-amber-800 flex items-start gap-2">
+                        <i class="fa-solid fa-circle-info mt-0.5 text-amber-600"></i>
+                        <span>Default Owner PIN is <b>1234</b>. You can change it inside Settings after logging in.</span>
+                    </div>
+
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-sm shadow-md transition">
+                        Unlock Owner Panel
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- OWNER SETTINGS MODAL -->
+        <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+            <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl p-6 animate-fade-in my-auto">
+                <div class="flex items-center justify-between pb-3 border-b border-gray-100 mb-4">
+                    <h3 class="font-bold text-lg text-gray-900"><i class="fa-solid fa-sliders text-purple-600 mr-2"></i>Form & Owner Settings</h3>
+                    <button onclick="closeSettingsModal()" class="text-gray-400 hover:text-gray-600">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 uppercase mb-1">Receiver WhatsApp Number (With Country Code)</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-emerald-600 font-bold text-sm">+</span>
+                            <input type="text" id="settingWhatsappNumber" class="w-full pl-7 pr-3 py-2 text-sm border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none font-mono" placeholder="917074158101">
+                        </div>
+                        <p class="text-[11px] text-gray-500 mt-1">Default set to <b>917074158101</b> (India +91).</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 uppercase mb-1">Change Owner Admin PIN</label>
+                        <input type="text" id="settingAdminPin" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none font-mono" placeholder="1234">
+                    </div>
+
+                    <!-- Custom Right & Wrong Icons/Signs Configuration -->
+                    <div class="grid grid-cols-2 gap-3 p-3 bg-purple-50/60 rounded-xl border border-purple-200">
+                        <div>
+                            <label class="block text-[11px] font-bold text-emerald-800 uppercase mb-1">Right Answer Sign/Icon</label>
+                            <input type="text" id="settingRightIcon" maxlength="8" class="w-full px-2.5 py-1.5 text-center text-base font-bold bg-white border border-emerald-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none" placeholder="✅">
+                            <div class="flex items-center justify-between gap-1 mt-1.5">
+                                <button type="button" onclick="setPresetIcon('settingRightIcon', '✅')" class="flex-1 py-1 text-xs bg-white hover:bg-emerald-50 border border-gray-200 rounded">✅</button>
+                                <button type="button" onclick="setPresetIcon('settingRightIcon', '✔️')" class="flex-1 py-1 text-xs bg-white hover:bg-emerald-50 border border-gray-200 rounded">✔️</button>
+                                <button type="button" onclick="setPresetIcon('settingRightIcon', '🟢')" class="flex-1 py-1 text-xs bg-white hover:bg-emerald-50 border border-gray-200 rounded">🟢</button>
+                                <button type="button" onclick="setPresetIcon('settingRightIcon', '👍')" class="flex-1 py-1 text-xs bg-white hover:bg-emerald-50 border border-gray-200 rounded">👍</button>
+                                <button type="button" onclick="setPresetIcon('settingRightIcon', '★')" class="flex-1 py-1 text-xs bg-white hover:bg-emerald-50 border border-gray-200 rounded">★</button>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-red-800 uppercase mb-1">Wrong Answer Sign/Icon</label>
+                            <input type="text" id="settingWrongIcon" maxlength="8" class="w-full px-2.5 py-1.5 text-center text-base font-bold bg-white border border-red-300 rounded-lg focus:ring-2 focus:ring-red-500 outline-none" placeholder="❌">
+                            <div class="flex items-center justify-between gap-1 mt-1.5">
+                                <button type="button" onclick="setPresetIcon('settingWrongIcon', '❌')" class="flex-1 py-1 text-xs bg-white hover:bg-red-50 border border-gray-200 rounded">❌</button>
+                                <button type="button" onclick="setPresetIcon('settingWrongIcon', '✖️')" class="flex-1 py-1 text-xs bg-white hover:bg-red-50 border border-gray-200 rounded">✖️</button>
+                                <button type="button" onclick="setPresetIcon('settingWrongIcon', '🔴')" class="flex-1 py-1 text-xs bg-white hover:bg-red-50 border border-gray-200 rounded">🔴</button>
+                                <button type="button" onclick="setPresetIcon('settingWrongIcon', '👎')" class="flex-1 py-1 text-xs bg-white hover:bg-red-50 border border-gray-200 rounded">👎</button>
+                                <button type="button" onclick="setPresetIcon('settingWrongIcon', '⚠️')" class="flex-1 py-1 text-xs bg-white hover:bg-red-50 border border-gray-200 rounded">⚠️</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-200">
+                        <div>
+                            <p class="text-sm font-semibold text-gray-800">Auto-Calculate & Show Score</p>
+                            <p class="text-xs text-gray-500">Show marks to user & include in WhatsApp</p>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="settingShowScore" class="sr-only peer">
+                            <div class="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
+                        </label>
+                    </div>
+
+                    <div class="pt-2 flex items-center justify-between gap-2">
+                        <button type="button" onclick="resetToDefaultTemplate()" class="px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 rounded-lg transition">
+                            Reset Demo Questions
+                        </button>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="closeSettingsModal()" class="px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 rounded-xl">Cancel</button>
+                            <button type="button" onclick="saveSettings()" class="px-5 py-2 text-sm font-bold text-white bg-purple-600 hover:bg-purple-700 rounded-xl shadow">Save Changes</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Toast Notification -->
+        <div id="toastNotification" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 bg-gray-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-xl transition-all">
+            <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400"></i>
+            <span id="toastMessage">Saved successfully!</span>
+        </div>
+
+    </main>
+
+    <script>
+        // ==========================================
+        // STATE & DEFAULT CONFIGURATION
+        // ==========================================
+        const STORAGE_KEY = 'smartform_pro_data_v1';
+        const LIVE_DOMAIN_BIN_KEY = 'smartform_live_domain_bin_v1';
+        const SHARED_PARAM_KEY = 'form';
+        const SHORT_ID_PARAM_KEY = 'id';
+        const defaultFormData = {
+            title: "General Knowledge & Online Assessment Test",
+            description: "অনুগ্রহ করে নিচের প্রতিটি প্রশ্নের সঠিক উত্তর নির্বাচন করুন এবং আপনার নাম ও মোবাইল নম্বর দিয়ে সাবমিট করুন। সাবমিট করলে উত্তরপত্র সরাসরি WhatsApp-এ চলে যাবে।",
+            whatsappNumber: "917074158101",
+            adminPin: "1234",
+            showScore: true,
+            rightIcon: "✅",
+            wrongIcon: "❌",
+            userFields: [
+                {
+                    id: "uf_1",
+                    label: "Full Name (আপনার নাম)",
+                    type: "text",
+                    placeholder: "e.g. Rahul Das",
+                    required: true,
+                    options: [],
+                    icon: "fa-regular fa-user"
+                },
+                {
+                    id: "uf_2",
+                    label: "Mobile / WhatsApp No. (মোবাইল নম্বর)",
+                    type: "tel",
+                    placeholder: "e.g. 9876543210",
+                    required: true,
+                    options: [],
+                    icon: "fa-solid fa-phone"
+                },
+                {
+                    id: "uf_3",
+                    label: "Roll No. / ID / Class (ঐচ্ছিক)",
+                    type: "text",
+                    placeholder: "e.g. Roll 12 / Batch A",
+                    required: false,
+                    options: [],
+                    icon: "fa-solid fa-id-badge"
+                },
+                {
+                    id: "uf_4",
+                    label: "Address / City (ঠিকানা - ঐচ্ছিক)",
+                    type: "text",
+                    placeholder: "e.g. Siliguri, West Bengal",
+                    required: false,
+                    options: [],
+                    icon: "fa-solid fa-location-dot"
+                }
+            ],
+            questions: [
+                {
+                    id: "q_1",
+                    type: "mcq",
+                    text: "পশ্চিমবঙ্গের বর্তমান রাজধানীর নাম কী? (What is the capital of West Bengal?)",
+                    required: true,
+                    marks: 1,
+                    options: ["শিলিগুড়ি (Siliguri)", "কলকাতা (Kolkata)", "দুর্গাপুর (Durgapur)", "আসানসোল (Asansol)"],
+                    correctAnswer: "কলকাতা (Kolkata)"
+                },
+                {
+                    id: "q_2",
+                    type: "mcq",
+                    text: "ভারতের জাতীয় সংগীত 'জন গণ মন' কে রচনা করেছিলেন?",
+                    required: true,
+                    marks: 1,
+                    options: ["বঙ্কিমচন্দ্র চট্টোপাধ্যায়", "কাজী নজরুল ইসলাম", "রবীন্দ্রনাথ ঠাকুর", "ঈশ্বরচন্দ্র বিদ্যাসাগর"],
+                    correctAnswer: "রবীন্দ্রনাথ ঠাকুর"
+                },
+                {
+                    id: "q_3",
+                    type: "mcq",
+                    text: "কম্পিউটারের মস্তিষ্ক (Brain of Computer) কাকে বলা হয়?",
+                    required: true,
+                    marks: 1,
+                    options: ["RAM", "CPU", "Hard Disk", "Monitor"],
+                    correctAnswer: "CPU"
+                },
+                {
+                    id: "q_4",
+                    type: "dropdown",
+                    text: "সূর্য কোন দিকে উদিত হয়?",
+                    required: true,
+                    marks: 1,
+                    options: ["পশ্চিম (West)", "উত্তর (North)", "পূর্ব (East)", "দক্ষিণ (South)"],
+                    correctAnswer: "পূর্ব (East)"
+                },
+                {
+                    id: "q_5",
+                    type: "mcq",
+                    text: "১ সপ্তাহে মোট কত দিন থাকে?",
+                    required: true,
+                    marks: 1,
+                    options: ["৫ দিন", "৬ দিন", "৭ দিন", "৮ দিন"],
+                    correctAnswer: "৭ দিন"
+                }
+            ]
+        };
+
+        let formData = loadFormData();
+        let isAdminMode = false;
+
+        // ==========================================
+        // INITIALIZATION & STORAGE
+        // ==========================================
+        function encodeBase64Unicode(str) {
+            const bytes = new TextEncoder().encode(str);
+            let binStr = '';
+            for (let i = 0; i < bytes.length; i++) {
+                binStr += String.fromCharCode(bytes[i]);
+            }
+            return btoa(binStr).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        }
+
+        function decodeBase64Unicode(base64UrlStr) {
+            let base64 = base64UrlStr.replace(/-/g, '+').replace(/_/g, '/');
+            while (base64.length % 4) {
+                base64 += '=';
+            }
+            const binStr = atob(base64);
+            const bytes = new Uint8Array(binStr.length);
+            for (let i = 0; i < binStr.length; i++) {
+                bytes[i] = binStr.charCodeAt(i);
+            }
+            return new TextDecoder().decode(bytes);
+        }
+
+        function sanitizeFormData(parsed) {
+            if (!parsed || typeof parsed !== 'object') {
+                return JSON.parse(JSON.stringify(defaultFormData));
+            }
+            if (!parsed.title) parsed.title = defaultFormData.title;
+            if (typeof parsed.description !== 'string') parsed.description = defaultFormData.description;
+            if (!parsed.whatsappNumber) parsed.whatsappNumber = "917074158101";
+            if (!parsed.adminPin) parsed.adminPin = "1234";
+            if (typeof parsed.showScore !== 'boolean') parsed.showScore = true;
+            if (!parsed.rightIcon) parsed.rightIcon = "✅";
+            if (!parsed.wrongIcon) parsed.wrongIcon = "❌";
+            if (!Array.isArray(parsed.userFields)) {
+                parsed.userFields = JSON.parse(JSON.stringify(defaultFormData.userFields));
+            }
+            if (!Array.isArray(parsed.questions)) {
+                parsed.questions = JSON.parse(JSON.stringify(defaultFormData.questions));
+            } else {
+                const validTypes = ['mcq', 'checkbox', 'dropdown', 'short', 'paragraph'];
+                parsed.questions = parsed.questions.map((q, idx) => {
+                    const cleanQ = (q && typeof q === 'object') ? { ...q } : {};
+                    if (!cleanQ.id) {
+                        cleanQ.id = `q_${Date.now()}_${idx}`;
+                    }
+                    const rawType = String(cleanQ.type || 'mcq').toLowerCase().trim();
+                    cleanQ.type = validTypes.includes(rawType) ? rawType : 'mcq';
+
+                    // Support alternative field names (question / title / text) in imported JSON
+                    if (typeof cleanQ.text !== 'string' || !cleanQ.text.trim()) {
+                        cleanQ.text = String(cleanQ.question || cleanQ.title || `Question ${idx + 1}`);
+                    }
+                    if (typeof cleanQ.required !== 'boolean') {
+                        cleanQ.required = true;
+                    }
+                    const parsedMarks = parseFloat(cleanQ.marks);
+                    cleanQ.marks = (!isNaN(parsedMarks) && parsedMarks >= 0) ? parsedMarks : 1;
+
+                    // Support multiple option key names (options / choices / answers / items) & object/string items
+                    let rawOptions = Array.isArray(cleanQ.options) ? cleanQ.options
+                        : Array.isArray(cleanQ.choices) ? cleanQ.choices
+                        : Array.isArray(cleanQ.answers) ? cleanQ.answers
+                        : Array.isArray(cleanQ.items) ? cleanQ.items
+                        : (typeof cleanQ.options === 'object' && cleanQ.options !== null) ? Object.values(cleanQ.options)
+                        : [];
+
+                    cleanQ.options = rawOptions.map(opt => {
+                        if (opt && typeof opt === 'object') {
+                            return String(opt.text ?? opt.label ?? opt.value ?? opt.option ?? '').trim();
+                        }
+                        return String(opt ?? '').trim();
+                    }).filter(Boolean);
+
+                    if (['mcq', 'checkbox', 'dropdown'].includes(cleanQ.type) && cleanQ.options.length === 0) {
+                        cleanQ.options = ["Option 1", "Option 2"];
+                    }
+
+                    // Support alternative correct answer keys (correctAnswer / answer / correct / correctOption)
+                    const rawCorrect = cleanQ.correctAnswer ?? cleanQ.answer ?? cleanQ.correct ?? cleanQ.correctOption ?? "";
+                    if (typeof rawCorrect === 'number' && cleanQ.options[rawCorrect] !== undefined) {
+                        cleanQ.correctAnswer = cleanQ.options[rawCorrect];
+                    } else if (rawCorrect !== undefined && rawCorrect !== null) {
+                        cleanQ.correctAnswer = String(rawCorrect).trim();
+                    } else {
+                        cleanQ.correctAnswer = "";
+                    }
+                    return cleanQ;
+                });
+            }
+            return parsed;
+        }
+
+        function getSharedFormFromUrl() {
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const rawShared = params.get(SHARED_PARAM_KEY);
+                if (!rawShared) return null;
+                const jsonStr = decodeBase64Unicode(rawShared);
+                const parsed = JSON.parse(jsonStr);
+                if (parsed && Array.isArray(parsed.questions)) {
+                    return sanitizeFormData(parsed);
+                }
+            } catch (e) {
+                console.error("Failed to parse shared form URL:", e);
+            }
+            return null;
+        }
+
+        // Fetch short-link form configuration from cloud storage
+        async function fetchShortFormById(shortId) {
+            if (!shortId) return null;
+            try {
+                // Provider 1: jsonblob (jb_...)
+                if (shortId.startsWith('jb_')) {
+                    const blobId = shortId.slice(3);
+                    const res = await fetch(`https://jsonblob.com/api/jsonBlob/${encodeURIComponent(blobId)}`, {
+                        method: 'GET',
+                        headers: { 'Accept': 'application/json' }
+                    });
+                    if (res.ok) {
+                        const parsed = await res.json();
+                        if (parsed && Array.isArray(parsed.questions)) {
+                            return sanitizeFormData(parsed);
+                        }
+                    }
+                }
+                // Provider 2: dpaste (dp_...)
+                if (shortId.startsWith('dp_')) {
+                    const pasteId = shortId.slice(3);
+                    const res = await fetch(`https://dpaste.com/${encodeURIComponent(pasteId)}.txt`);
+                    if (res.ok) {
+                        const text = await res.text();
+                        const parsed = JSON.parse(text);
+                        if (parsed && Array.isArray(parsed.questions)) {
+                            return sanitizeFormData(parsed);
+                        }
+                    }
+                }
+            } catch (err) {
+                console.error("Failed to fetch short form by ID:", err);
+            }
+            return null;
+        }
+
+        // Save form JSON to free cloud storage to produce a tiny 1-line link
+        async function createShortShareId(payload) {
+            const jsonString = JSON.stringify(payload);
+
+            // Try Provider 1: jsonblob.com
+            try {
+                const res = await fetch('https://jsonblob.com/api/jsonBlob', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: jsonString
+                });
+                if (res.ok) {
+                    const loc = res.headers.get('Location') || res.headers.get('X-jsonblob') || '';
+                    const idMatch = loc.split('/').filter(Boolean).pop();
+                    if (idMatch) {
+                        return `jb_${idMatch}`;
+                    }
+                }
+            } catch (e) {
+                console.warn("jsonblob fallback triggered:", e);
+            }
+
+            // Try Provider 2: dpaste.com
+            try {
+                const formBody = new URLSearchParams();
+                formBody.append('content', jsonString);
+                formBody.append('syntax', 'json');
+                formBody.append('expiry_days', '365');
+
+                const res = await fetch('https://dpaste.com/api/v2/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded'
+                    },
+                    body: formBody.toString()
+                });
+                if (res.ok) {
+                    const urlText = (await res.text()).trim();
+                    const pasteId = urlText.split('/').filter(Boolean).pop();
+                    if (pasteId) {
+                        return `dp_${pasteId}`;
+                    }
+                }
+            } catch (e) {
+                console.warn("dpaste fallback triggered:", e);
+            }
+
+            return null;
+        }
+
+        // Publish or update the live form payload on free cloud storage so plain domain visits fetch it
+        async function publishFormToLiveDomain(payload) {
+            const jsonString = JSON.stringify(payload);
+            let existingBinId = '';
+            try {
+                existingBinId = localStorage.getItem(LIVE_DOMAIN_BIN_KEY) || '';
+            } catch (e) {
+                existingBinId = '';
+            }
+
+            // If we already own a jsonblob ID on this device, update it in place so the domain always stays synced
+            if (existingBinId.startsWith('jb_')) {
+                const blobId = existingBinId.slice(3);
+                try {
+                    const putRes = await fetch(`https://jsonblob.com/api/jsonBlob/${encodeURIComponent(blobId)}`, {
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json'
+                        },
+                        body: jsonString
+                    });
+                    if (putRes.ok) {
+                        return existingBinId;
+                    }
+                } catch (e) {
+                    console.warn("Could not update existing live bin, creating new:", e);
+                }
+            }
+
+            const newId = await createShortShareId(payload);
+            if (newId) {
+                try {
+                    localStorage.setItem(LIVE_DOMAIN_BIN_KEY, newId);
+                } catch (e) {
+                    console.error("Error saving live domain bin ID:", e);
+                }
+            }
+            return newId;
+        }
+
+        function copyTextFallback(text) {
+            const tempInput = document.createElement('input');
+            tempInput.value = text;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            tempInput.setSelectionRange(0, 999999);
+            document.execCommand('copy');
+            tempInput.remove();
+        }
+
+        function buildFallbackShareableFormUrl(payload) {
+            const encoded = encodeBase64Unicode(JSON.stringify(payload));
+            const baseUrl = `${window.location.origin}${window.location.pathname}`;
+            return `${baseUrl}?${SHARED_PARAM_KEY}=${encoded}`;
+        }
+
+        async function copyShareableFormLink() {
+            const btn = document.getElementById('copyStudentLinkBtn');
+            const btnText = document.getElementById('copyLinkBtnText');
+            const originalLabel = btnText ? btnText.textContent : 'Copy Student Link';
+
+            try {
+                if (btn) btn.disabled = true;
+                if (btnText) btnText.textContent = 'Publishing & Copying...';
+
+                const payload = {
+                    title: formData.title,
+                    description: formData.description,
+                    whatsappNumber: formData.whatsappNumber || "917074158101",
+                    adminPin: formData.adminPin || "1234",
+                    showScore: formData.showScore,
+                    rightIcon: formData.rightIcon || "✅",
+                    wrongIcon: formData.wrongIcon || "❌",
+                    userFields: formData.userFields,
+                    questions: formData.questions
+                };
+
+                const baseUrl = `${window.location.origin}${window.location.pathname}`;
+                const shortId = await publishFormToLiveDomain(payload);
+
+                if (shortId) {
+                    const shortUrl = `${baseUrl}?${SHORT_ID_PARAM_KEY}=${shortId}`;
+                    copyTextFallback(shortUrl);
+                    showToast(`Live Domain updated & Student Link copied! (${baseUrl})`);
+                } else {
+                    const fallbackUrl = buildFallbackShareableFormUrl(payload);
+                    copyTextFallback(fallbackUrl);
+                    showToast("Student Link copied (offline fallback mode)!");
+                }
+            } catch (err) {
+                console.error("Error generating share link:", err);
+                showToast("Could not generate share link!", "error");
+            } finally {
+                if (btn) btn.disabled = false;
+                if (btnText) btnText.textContent = originalLabel;
+            }
+        }
+
+        function loadFormData() {
+            const sharedFromUrl = getSharedFormFromUrl();
+            if (sharedFromUrl) {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(sharedFromUrl));
+                } catch (e) {
+                    console.error("Error caching shared form:", e);
+                }
+                return sharedFromUrl;
+            }
+
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    return sanitizeFormData(JSON.parse(saved));
+                }
+            } catch (e) {
+                console.error("Error loading saved form data:", e);
+            }
+            return JSON.parse(JSON.stringify(defaultFormData));
+        }
+
+        async function initAppWithShortLinkSupport() {
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const shortId = params.get(SHORT_ID_PARAM_KEY);
+
+                if (shortId) {
+                    // Student/user opened a specific ?id=... link: load it and remember it as the live domain bin
+                    try {
+                        localStorage.setItem(LIVE_DOMAIN_BIN_KEY, shortId);
+                    } catch (e) {
+                        console.error("Error saving shortId to live domain bin:", e);
+                    }
+                    showToast("Loading quiz questions...");
+                    const remoteData = await fetchShortFormById(shortId);
+                    if (remoteData) {
+                        formData = remoteData;
+                        try {
+                            localStorage.setItem(STORAGE_KEY, JSON.stringify(remoteData));
+                        } catch (e) {
+                            console.error("Error caching remote form:", e);
+                        }
+                    } else {
+                        showToast("Could not load quiz link. Showing cached/default.", "error");
+                    }
+                } else if (!params.get(SHARED_PARAM_KEY)) {
+                    // User opened plain domain (e.g. https://yourdomain.com) without query params:
+                    // Check if a published live domain bin ID exists in localStorage and sync latest questions
+                    let liveBinId = '';
+                    try {
+                        liveBinId = localStorage.getItem(LIVE_DOMAIN_BIN_KEY) || '';
+                    } catch (e) {
+                        liveBinId = '';
+                    }
+
+                    if (liveBinId) {
+                        const liveData = await fetchShortFormById(liveBinId);
+                        if (liveData) {
+                            formData = liveData;
+                            try {
+                                localStorage.setItem(STORAGE_KEY, JSON.stringify(liveData));
+                            } catch (e) {
+                                console.error("Error caching live domain form:", e);
+                            }
+                        }
+                    }
+                }
+            } catch (e) {
+                console.error("Short link init error:", e);
+            }
+            renderApp();
+        }
+
+        function saveFormData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(formData));
+                updateTotalMarksSummary();
+            } catch (e) {
+                console.error("Error saving form data:", e);
+            }
+        }
+
+        function calculateQuizTotals() {
+            const totalQuestions = formData.questions ? formData.questions.length : 0;
+            let totalMarks = 0;
+            let gradableMarks = 0;
+
+            if (formData.questions) {
+                formData.questions.forEach(q => {
+                    const m = parseFloat(q.marks) || 0;
+                    totalMarks += m;
+                    if (q.correctAnswer && (q.type === 'mcq' || q.type === 'dropdown') && m > 0) {
+                        gradableMarks += m;
+                    }
+                });
+            }
+            totalMarks = Math.round(totalMarks * 100) / 100;
+            gradableMarks = Math.round(gradableMarks * 100) / 100;
+            return { totalQuestions, totalMarks, gradableMarks };
+        }
+
+        function updateTotalMarksSummary() {
+            const { totalQuestions, totalMarks } = calculateQuizTotals();
+            const headerBadgeText = document.getElementById('headerTotalBadgeText');
+            const adminTotalStats = document.getElementById('adminTotalStats');
+
+            if (headerBadgeText) {
+                headerBadgeText.textContent = `Questions: ${totalQuestions} | Total Marks: ${totalMarks}`;
+            }
+            if (adminTotalStats) {
+                adminTotalStats.textContent = `Total Questions: ${totalQuestions} | Total Marks: ${totalMarks}`;
+            }
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toastNotification');
+            const icon = document.getElementById('toastIcon');
+            const msg = document.getElementById('toastMessage');
+
+            msg.textContent = message;
+            if (type === 'error') {
+                icon.className = 'fa-solid fa-circle-exclamation text-red-400';
+            } else {
+                icon.className = 'fa-solid fa-circle-check text-emerald-400';
+            }
+
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+
+            setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex');
+            }, 3000);
+        }
+
+        // ==========================================
+        // RENDER ENGINE (USER VIEW & ADMIN EDITOR)
+        // ==========================================
+        function renderApp() {
+            document.getElementById('displayFormTitle').textContent = formData.title || "Untitled Form";
+            document.getElementById('displayFormDesc').textContent = formData.description || "";
+            document.getElementById('editFormTitle').value = formData.title;
+            document.getElementById('editFormDesc').value = formData.description;
+
+            const quizBadge = document.getElementById('quizModeIndicator');
+            if (formData.showScore || calculateQuizTotals().totalMarks > 0) {
+                quizBadge.classList.remove('hidden');
+            } else {
+                quizBadge.classList.add('hidden');
+            }
+            updateTotalMarksSummary();
+
+            const adminToolbar = document.getElementById('adminToolbar');
+            const headerViewMode = document.getElementById('headerViewMode');
+            const headerEditMode = document.getElementById('headerEditMode');
+            const userDetailsSection = document.getElementById('userDetailsSection');
+            const userSubmitSection = document.getElementById('userSubmitSection');
+            const adminBtnText = document.getElementById('adminBtnText');
+            const adminToggleBtn = document.getElementById('adminToggleBtn');
+            const modeBadge = document.getElementById('modeBadge');
+
+            if (isAdminMode) {
+                adminToolbar.classList.remove('hidden');
+                headerViewMode.classList.add('hidden');
+                headerEditMode.classList.remove('hidden');
+                userDetailsSection.classList.remove('opacity-60', 'pointer-events-none');
+                document.getElementById('addDetailFieldBtn').classList.remove('hidden');
+                document.getElementById('userDetailsSubtitle').classList.add('hidden');
+                userSubmitSection.classList.add('hidden');
+
+                adminBtnText.textContent = "Preview User View";
+                adminToggleBtn.className = "inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm bg-purple-600 text-white hover:bg-purple-700";
+                adminToggleBtn.querySelector('i').className = "fa-solid fa-eye text-xs";
+
+                modeBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-purple-600 animate-pulse"></span> Owner Edit Mode`;
+                modeBadge.className = "hidden sm:inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-purple-100 text-purple-800 border border-purple-200";
+            } else {
+                adminToolbar.classList.add('hidden');
+                headerViewMode.classList.remove('hidden');
+                headerEditMode.classList.add('hidden');
+                userDetailsSection.classList.remove('opacity-60', 'pointer-events-none');
+                document.getElementById('addDetailFieldBtn').classList.add('hidden');
+                document.getElementById('userDetailsSubtitle').classList.remove('hidden');
+                userSubmitSection.classList.remove('hidden');
+
+                adminBtnText.textContent = "Owner Login";
+                adminToggleBtn.className = "inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm bg-gray-900 text-white hover:bg-gray-800";
+                adminToggleBtn.querySelector('i').className = "fa-solid fa-lock text-xs text-purple-300";
+
+                modeBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> User Mode (Live)`;
+                modeBadge.className = "hidden sm:inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200";
+            }
+
+            renderUserDetails();
+            renderQuestions();
+        }
+
+        // ==========================================
+        // USER DETAILS RENDER & OWNER CRUD
+        // ==========================================
+        function getFieldIcon(type) {
+            const map = {
+                text: "fa-regular fa-user",
+                number: "fa-solid fa-hashtag",
+                tel: "fa-solid fa-phone",
+                email: "fa-regular fa-envelope",
+                date: "fa-regular fa-calendar",
+                dropdown: "fa-solid fa-caret-down",
+                textarea: "fa-solid fa-align-left"
+            };
+            return map[type] || "fa-solid fa-pen";
+        }
+
+        function renderUserDetails() {
+            const container = document.getElementById('userDetailsContainer');
+            if (!container) return;
+
+            if (!formData.userFields || formData.userFields.length === 0) {
+                container.className = "block";
+                container.innerHTML = `
+                    <div class="text-center py-6 border border-dashed border-gray-200 rounded-xl bg-gray-50/50">
+                        <p class="text-xs text-gray-500">No personal detail fields configured. ${isAdminMode ? 'Click "+ Add Detail Field" above to add one.' : ''}</p>
+                    </div>
+                `;
+                return;
+            }
+
+            if (isAdminMode) {
+                container.className = "space-y-3";
+                container.innerHTML = formData.userFields.map((f, idx) => `
+                    <div class="p-4 rounded-xl border border-purple-200 bg-purple-50/20 space-y-3 transition">
+                        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-purple-100">
+                            <div class="flex items-center gap-2">
+                                <span class="px-2 py-0.5 rounded bg-purple-100 text-purple-800 font-bold text-xs">Field #${idx + 1}</span>
+                                <select onchange="changeDetailFieldType(${idx}, this.value)" class="text-xs font-semibold bg-white text-gray-700 px-2.5 py-1.5 rounded-lg border border-gray-200 outline-none focus:border-purple-500">
+                                    <option value="text" ${f.type === 'text' ? 'selected' : ''}>Text (Single Line)</option>
+                                    <option value="number" ${f.type === 'number' ? 'selected' : ''}>Number (Numeric)</option>
+                                    <option value="tel" ${f.type === 'tel' ? 'selected' : ''}>Phone / Mobile</option>
+                                    <option value="email" ${f.type === 'email' ? 'selected' : ''}>Email Address</option>
+                                    <option value="date" ${f.type === 'date' ? 'selected' : ''}>Date Picker</option>
+                                    <option value="dropdown" ${f.type === 'dropdown' ? 'selected' : ''}>Dropdown Select</option>
+                                    <option value="textarea" ${f.type === 'textarea' ? 'selected' : ''}>Textarea (Multi-line)</option>
+                                </select>
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <button type="button" onclick="moveDetailField(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="p-1.5 text-gray-500 hover:text-purple-600 disabled:opacity-30 rounded-lg hover:bg-white" title="Move Up">
+                                    <i class="fa-solid fa-arrow-up text-xs"></i>
+                                </button>
+                                <button type="button" onclick="moveDetailField(${idx}, 1)" ${idx === formData.userFields.length - 1 ? 'disabled' : ''} class="p-1.5 text-gray-500 hover:text-purple-600 disabled:opacity-30 rounded-lg hover:bg-white" title="Move Down">
+                                    <i class="fa-solid fa-arrow-down text-xs"></i>
+                                </button>
+                                <button type="button" onclick="deleteDetailField(${idx})" class="p-1.5 text-red-500 hover:bg-red-50 rounded-lg" title="Delete Field">
+                                    <i class="fa-solid fa-trash-can text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-gray-500 uppercase mb-1">Field Label (ফিল্ডের নাম)</label>
+                                <input type="text" value="${escapeHtml(f.label)}" oninput="updateDetailField(${idx}, 'label', this.value)" class="w-full text-sm font-medium px-3 py-2 border border-gray-300 rounded-lg bg-white focus:border-purple-500 outline-none" placeholder="e.g. Father's Name">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-gray-500 uppercase mb-1">${f.type === 'dropdown' ? 'Dropdown Options (কমা দিয়ে লিখুন)' : 'Placeholder Hint'}</label>
+                                ${f.type === 'dropdown' ? `
+                                    <input type="text" value="${escapeHtml((f.options || []).join(', '))}" oninput="updateDetailFieldOptions(${idx}, this.value)" class="w-full text-sm px-3 py-2 border border-gray-300 rounded-lg bg-white focus:border-purple-500 outline-none" placeholder="e.g. Class 10, Class 11, Class 12">
+                                ` : `
+                                    <input type="text" value="${escapeHtml(f.placeholder || '')}" oninput="updateDetailField(${idx}, 'placeholder', this.value)" class="w-full text-sm px-3 py-2 border border-gray-300 rounded-lg bg-white focus:border-purple-500 outline-none" placeholder="e.g. Enter details...">
+                                `}
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-end pt-1">
+                            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                                <span class="text-xs font-semibold text-gray-600">Required Field (*)</span>
+                                <input type="checkbox" ${f.required ? 'checked' : ''} onchange="updateDetailField(${idx}, 'required', this.checked)" class="w-4 h-4 rounded text-purple-600 focus:ring-purple-500">
+                            </label>
+                        </div>
+                    </div>
+                `).join('');
+            } else {
+                container.className = "grid grid-cols-1 sm:grid-cols-2 gap-4";
+                container.innerHTML = formData.userFields.map(f => {
+                    const reqMark = f.required ? `<span class="text-red-500">*</span>` : '';
+                    const iconClass = f.icon || getFieldIcon(f.type);
+                    const fullSpan = f.type === 'textarea' ? 'sm:col-span-2' : '';
+
+                    let inputHTML = '';
+                    if (f.type === 'dropdown') {
+                        const opts = (f.options && f.options.length > 0) ? f.options : ['Option 1', 'Option 2'];
+                        inputHTML = `
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400 pointer-events-none">
+                                    <i class="${iconClass} text-sm"></i>
+                                </span>
+                                <select id="uf_input_${f.id}" ${f.required ? 'required' : ''} class="w-full pl-9 pr-3 py-2.5 text-sm border border-gray-300 rounded-xl bg-white focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none transition">
+                                    <option value="">-- Select ${escapeHtml(f.label)} --</option>
+                                    ${opts.map(o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join('')}
+                                </select>
+                            </div>
+                        `;
+                    } else if (f.type === 'textarea') {
+                        inputHTML = `
+                            <textarea id="uf_input_${f.id}" rows="2" ${f.required ? 'required' : ''} placeholder="${escapeHtml(f.placeholder || '')}" class="w-full p-3 text-sm border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none transition"></textarea>
+                        `;
+                    } else {
+                        inputHTML = `
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400 pointer-events-none">
+                                    <i class="${iconClass} text-sm"></i>
+                                </span>
+                                <input type="${escapeHtml(f.type || 'text')}" id="uf_input_${f.id}" ${f.required ? 'required' : ''} placeholder="${escapeHtml(f.placeholder || '')}" class="w-full pl-9 pr-3 py-2.5 text-sm border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none transition">
+                            </div>
+                        `;
+                    }
+
+                    return `
+                        <div class="${fullSpan}">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">${escapeHtml(f.label)} ${reqMark}</label>
+                            ${inputHTML}
+                            <p id="uf_err_${f.id}" class="hidden text-xs text-red-600 font-medium mt-1">
+                                <i class="fa-solid fa-circle-exclamation mr-1"></i> This field is required.
+                            </p>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        function addNewDetailField() {
+            if (!formData.userFields) formData.userFields = [];
+            formData.userFields.push({
+                id: 'uf_' + Date.now(),
+                label: "New Detail Field",
+                type: "text",
+                placeholder: "Enter here...",
+                required: false,
+                options: ["Option 1", "Option 2"],
+                icon: "fa-solid fa-pen"
+            });
+            saveFormData();
+            renderUserDetails();
+            showToast("New detail field added!");
+        }
+
+        function updateDetailField(idx, key, val) {
+            formData.userFields[idx][key] = val;
+            saveFormData();
+        }
+
+        function updateDetailFieldOptions(idx, rawStr) {
+            formData.userFields[idx].options = rawStr.split(',').map(s => s.trim()).filter(Boolean);
+            saveFormData();
+        }
+
+        function changeDetailFieldType(idx, newType) {
+            formData.userFields[idx].type = newType;
+            formData.userFields[idx].icon = getFieldIcon(newType);
+            if (newType === 'dropdown' && (!formData.userFields[idx].options || formData.userFields[idx].options.length === 0)) {
+                formData.userFields[idx].options = ["Option 1", "Option 2"];
+            }
+            saveFormData();
+            renderUserDetails();
+        }
+
+        function deleteDetailField(idx) {
+            formData.userFields.splice(idx, 1);
+            saveFormData();
+            renderUserDetails();
+            showToast("Detail field deleted!", "error");
+        }
+
+        function moveDetailField(idx, dir) {
+            const target = idx + dir;
+            if (target < 0 || target >= formData.userFields.length) return;
+            const tmp = formData.userFields[idx];
+            formData.userFields[idx] = formData.userFields[target];
+            formData.userFields[target] = tmp;
+            saveFormData();
+            renderUserDetails();
+        }
+
+        function renderQuestions() {
+            const container = document.getElementById('questionsContainer');
+            const emptyState = document.getElementById('emptyQuestionsState');
+            container.innerHTML = '';
+
+            if (!formData.questions || formData.questions.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            formData.questions.forEach((q, index) => {
+                const card = document.createElement('div');
+                card.className = "bg-white rounded-2xl shadow-sm border border-gray-200 p-5 sm:p-7 form-card animate-fade-in";
+                card.dataset.qid = q.id;
+                card.id = `qcard_${q.id}`;
+
+                if (isAdminMode) {
+                    card.innerHTML = buildAdminQuestionHTML(q, index, formData.questions.length);
+                } else {
+                    card.innerHTML = buildUserQuestionHTML(q, index);
+                }
+
+                container.appendChild(card);
+            });
+        }
+
+        // ==========================================
+        // USER VIEW QUESTION TEMPLATE
+        // ==========================================
+        function buildUserQuestionHTML(q, index) {
+            const reqStar = q.required ? `<span class="text-red-500 font-bold ml-1">*</span>` : '';
+            const qMarks = parseFloat(q.marks) || 0;
+            const marksBadge = qMarks > 0
+                ? `<span class="shrink-0 px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">${qMarks} ${qMarks === 1 ? 'Mark' : 'Marks'}</span>`
+                : '';
+            let inputHTML = '';
+
+            if (q.type === 'mcq') {
+                inputHTML = `<div class="space-y-2.5 mt-4">` +
+                    q.options.map((opt) => `
+                        <label class="flex items-center gap-3 p-3 rounded-xl border border-gray-200 option-hover cursor-pointer transition select-none">
+                            <input type="radio" name="ans_${q.id}" value="${escapeHtml(opt)}" class="w-4 h-4 text-purple-600 focus:ring-purple-500 border-gray-300">
+                            <span class="text-sm sm:text-base text-gray-800">${escapeHtml(opt)}</span>
+                        </label>
+                    `).join('') + `</div>`;
+            } else if (q.type === 'checkbox') {
+                inputHTML = `<div class="space-y-2.5 mt-4">` +
+                    q.options.map((opt) => `
+                        <label class="flex items-center gap-3 p-3 rounded-xl border border-gray-200 option-hover cursor-pointer transition select-none">
+                            <input type="checkbox" name="ans_${q.id}" value="${escapeHtml(opt)}" class="w-4 h-4 rounded text-purple-600 focus:ring-purple-500 border-gray-300">
+                            <span class="text-sm sm:text-base text-gray-800">${escapeHtml(opt)}</span>
+                        </label>
+                    `).join('') + `</div>`;
+            } else if (q.type === 'dropdown') {
+                inputHTML = `
+                    <div class="mt-4">
+                        <select name="ans_${q.id}" class="w-full sm:w-2/3 p-3 text-sm sm:text-base border border-gray-300 rounded-xl bg-white focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none">
+                            <option value="">-- Select an option --</option>
+                            ${q.options.map(opt => `<option value="${escapeHtml(opt)}">${escapeHtml(opt)}</option>`).join('')}
+                        </select>
+                    </div>
+                `;
+            } else if (q.type === 'short') {
+                inputHTML = `
+                    <div class="mt-4">
+                        <input type="text" name="ans_${q.id}" placeholder="Type your short answer here..." class="w-full p-3 text-sm sm:text-base border-b-2 border-gray-300 focus:border-purple-600 bg-gray-50/50 rounded-t-lg outline-none transition">
+                    </div>
+                `;
+            } else if (q.type === 'paragraph') {
+                inputHTML = `
+                    <div class="mt-4">
+                        <textarea name="ans_${q.id}" rows="3" placeholder="Write your detailed answer here..." class="w-full p-3 text-sm sm:text-base border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none transition"></textarea>
+                    </div>
+                `;
+            }
+
+            return `
+                <div class="flex items-start gap-3">
+                    <span class="shrink-0 w-7 h-7 rounded-lg bg-purple-50 text-purple-700 font-bold text-xs flex items-center justify-center mt-0.5">
+                        ${index + 1}
+                    </span>
+                    <div class="flex-1">
+                        <div class="flex items-start justify-between gap-2">
+                            <h3 class="text-base sm:text-lg font-semibold text-gray-900 leading-snug">
+                                ${escapeHtml(q.text)}${reqStar}
+                            </h3>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <span id="qreview_badge_${q.id}" class="hidden px-2.5 py-1 rounded-full text-xs font-bold"></span>
+                                ${marksBadge}
+                            </div>
+                        </div>
+                        ${inputHTML}
+                        <div id="qreview_note_${q.id}" class="hidden mt-2.5 text-xs font-semibold px-3 py-2 rounded-lg"></div>
+                        <p id="err_${q.id}" class="hidden text-xs text-red-600 font-medium mt-2 flex items-center gap-1">
+                            <i class="fa-solid fa-circle-exclamation"></i> This question is required.
+                        </p>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // ADMIN EDITOR QUESTION TEMPLATE
+        // ==========================================
+        function buildAdminQuestionHTML(q, index, total) {
+            const hasOptions = ['mcq', 'checkbox', 'dropdown'].includes(q.type);
+            const currentMarks = (typeof q.marks === 'number' && !isNaN(q.marks)) ? q.marks : 1;
+
+            let optionsEditorHTML = '';
+            if (hasOptions) {
+                optionsEditorHTML = `
+                    <div class="mt-4 space-y-2">
+                        <label class="block text-xs font-semibold text-gray-500 uppercase">Options (উত্তর অপশনসমূহ):</label>
+                        ${q.options.map((opt, optIdx) => `
+                            <div class="flex items-center gap-2">
+                                <span class="text-gray-400 text-xs w-5 text-center">
+                                    ${q.type === 'mcq' ? '<i class="fa-regular fa-circle"></i>' : q.type === 'checkbox' ? '<i class="fa-regular fa-square"></i>' : `${optIdx + 1}.`}
+                                </span>
+                                <input type="text" value="${escapeHtml(opt)}" oninput="updateOptionText(${index}, ${optIdx}, this.value)" class="flex-1 text-sm px-3 py-2 border border-gray-200 rounded-lg focus:border-purple-500 outline-none bg-gray-50/50" placeholder="Option ${optIdx + 1}">
+                                ${q.options.length > 1 ? `
+                                    <button type="button" onclick="deleteOption(${index}, ${optIdx})" class="p-2 text-gray-400 hover:text-red-500 rounded-lg transition" title="Remove Option">
+                                        <i class="fa-solid fa-xmark"></i>
+                                    </button>
+                                ` : ''}
+                            </div>
+                        `).join('')}
+                        <button type="button" onclick="addOption(${index})" class="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-purple-600 hover:text-purple-800 px-2.5 py-1.5 rounded-lg hover:bg-purple-50 transition">
+                            <i class="fa-solid fa-plus"></i> Add Option
+                        </button>
+                    </div>
+                `;
+            }
+
+            let answerKeyHTML = '';
+            if (q.type === 'mcq' || q.type === 'dropdown') {
+                answerKeyHTML = `
+                    <div class="mt-4 pt-3 border-t border-dashed border-gray-200 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 text-xs font-semibold text-emerald-700">
+                            <i class="fa-solid fa-key"></i>
+                            <span>Correct Answer (For Quiz Score):</span>
+                        </div>
+                        <select id="correctSelect_${index}" onchange="updateCorrectAnswer(${index}, this.value)" class="text-xs border border-emerald-200 bg-emerald-50/50 text-emerald-900 font-medium rounded-lg px-2.5 py-1.5 outline-none">
+                            <option value="">-- None (No Auto-Score) --</option>
+                            ${q.options.map(opt => `<option value="${escapeHtml(opt)}" ${q.correctAnswer === opt ? 'selected' : ''}>${escapeHtml(opt)}</option>`).join('')}
+                        </select>
+                    </div>
+                `;
+            } else if (q.type === 'short' || q.type === 'checkbox') {
+                answerKeyHTML = `
+                    <div class="mt-4 pt-3 border-t border-dashed border-gray-200 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 text-xs font-semibold text-emerald-700">
+                            <i class="fa-solid fa-key"></i>
+                            <span>${q.type === 'checkbox' ? 'Correct Options (Comma separated):' : 'Correct Answer (For Auto-Score):'}</span>
+                        </div>
+                        <input type="text" value="${escapeHtml(q.correctAnswer || '')}" oninput="updateCorrectAnswer(${index}, this.value)" placeholder="${q.type === 'checkbox' ? 'e.g. Option 1, Option 2' : 'Exact expected answer'}" class="text-xs border border-emerald-200 bg-emerald-50/50 text-emerald-900 font-medium rounded-lg px-2.5 py-1.5 outline-none w-56">
+                    </div>
+                `;
+            }
+
+            return `
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-gray-100">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="px-2.5 py-1 rounded-md bg-purple-100 text-purple-800 font-bold text-xs">Q${index + 1}</span>
+                        <select onchange="changeQuestionType(${index}, this.value)" class="text-xs font-semibold bg-gray-100 text-gray-700 px-2.5 py-1.5 rounded-lg border border-gray-200 outline-none">
+                            <option value="mcq" ${q.type === 'mcq' ? 'selected' : ''}>Multiple Choice (MCQ)</option>
+                            <option value="checkbox" ${q.type === 'checkbox' ? 'selected' : ''}>Checkboxes (Multi)</option>
+                            <option value="dropdown" ${q.type === 'dropdown' ? 'selected' : ''}>Dropdown List</option>
+                            <option value="short" ${q.type === 'short' ? 'selected' : ''}>Short Answer</option>
+                            <option value="paragraph" ${q.type === 'paragraph' ? 'selected' : ''}>Paragraph</option>
+                        </select>
+                        <div class="inline-flex items-center gap-1.5 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg">
+                            <span class="text-[11px] font-bold text-indigo-800">Marks:</span>
+                            <input type="number" min="0" step="0.5" value="${currentMarks}" oninput="updateQuestionMarks(${index}, this.value)" class="w-14 text-xs font-bold text-center bg-white border border-indigo-200 rounded px-1.5 py-0.5 text-indigo-900 focus:border-indigo-500 outline-none" title="Set marks for this question">
+                        </div>
+                    </div>
+
+                    <!-- Move Up / Down / Duplicate / Delete -->
+                    <div class="flex items-center gap-1">
+                        <button type="button" onclick="moveQuestion(${index}, -1)" ${index === 0 ? 'disabled' : ''} class="p-2 text-gray-500 hover:text-purple-600 disabled:opacity-30 rounded-lg hover:bg-gray-100" title="Move Up">
+                            <i class="fa-solid fa-arrow-up text-xs"></i>
+                        </button>
+                        <button type="button" onclick="moveQuestion(${index}, 1)" ${index === total - 1 ? 'disabled' : ''} class="p-2 text-gray-500 hover:text-purple-600 disabled:opacity-30 rounded-lg hover:bg-gray-100" title="Move Down">
+                            <i class="fa-solid fa-arrow-down text-xs"></i>
+                        </button>
+                        <button type="button" onclick="duplicateQuestion(${index})" class="p-2 text-gray-500 hover:text-indigo-600 rounded-lg hover:bg-gray-100" title="Duplicate Question">
+                            <i class="fa-regular fa-copy text-xs"></i>
+                        </button>
+                        <button type="button" onclick="deleteQuestion(${index})" class="p-2 text-red-500 hover:bg-red-50 rounded-lg" title="Delete Question">
+                            <i class="fa-solid fa-trash-can text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Question Text (প্রশ্ন লিখুন):</label>
+                    <input type="text" value="${escapeHtml(q.text)}" oninput="updateQuestionText(${index}, this.value)" class="w-full text-base font-semibold text-gray-900 px-3 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none" placeholder="Write your question here...">
+                </div>
+
+                ${optionsEditorHTML}
+                ${answerKeyHTML}
+
+                <div class="mt-4 pt-3 border-t border-gray-100 flex items-center justify-end">
+                    <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                        <span class="text-xs font-semibold text-gray-600">Required Question</span>
+                        <input type="checkbox" ${q.required ? 'checked' : ''} onchange="toggleQuestionRequired(${index}, this.checked)" class="w-4 h-4 rounded text-purple-600 focus:ring-purple-500">
+                    </label>
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // ADMIN CRUD ACTIONS (ADD, EDIT, DELETE)
+        // ==========================================
+        function updateFormMeta() {
+            formData.title = document.getElementById('editFormTitle').value;
+            formData.description = document.getElementById('editFormDesc').value;
+            saveFormData();
+        }
+
+        function addNewQuestion(type) {
+            const defaultBulkMark = parseFloat(document.getElementById('bulkMarksInput')?.value);
+            const newQ = {
+                id: 'q_' + Date.now(),
+                type: type,
+                text: "নতুন প্রশ্ন লিখুন (Enter Question)",
+                required: true,
+                marks: (!isNaN(defaultBulkMark) && defaultBulkMark >= 0) ? defaultBulkMark : 1,
+                options: ['mcq', 'checkbox', 'dropdown'].includes(type) ? ["Option 1", "Option 2", "Option 3"] : [],
+                correctAnswer: ""
+            };
+            formData.questions.push(newQ);
+            saveFormData();
+            renderQuestions();
+            showToast("New question added!");
+            setTimeout(() => {
+                window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+            }, 100);
+        }
+
+        function updateQuestionMarks(index, val) {
+            const parsed = parseFloat(val);
+            formData.questions[index].marks = (!isNaN(parsed) && parsed >= 0) ? parsed : 0;
+            saveFormData();
+        }
+
+        function applyBulkMarks() {
+            const input = document.getElementById('bulkMarksInput');
+            const val = parseFloat(input ? input.value : 1);
+            if (isNaN(val) || val < 0) {
+                showToast("Please enter a valid positive number!", "error");
+                return;
+            }
+            formData.questions.forEach(q => {
+                q.marks = val;
+            });
+            saveFormData();
+            renderQuestions();
+            showToast(`Applied ${val} ${val === 1 ? 'Mark' : 'Marks'} to all questions!`);
+        }
+
+        function updateQuestionText(index, val) {
+            formData.questions[index].text = val;
+            saveFormData();
+        }
+
+        function changeQuestionType(index, newType) {
+            const q = formData.questions[index];
+            q.type = newType;
+            if (['mcq', 'checkbox', 'dropdown'].includes(newType) && (!q.options || q.options.length === 0)) {
+                q.options = ["Option 1", "Option 2"];
+            }
+            q.correctAnswer = "";
+            saveFormData();
+            renderQuestions();
+        }
+
+        function addOption(qIndex) {
+            const nextNum = formData.questions[qIndex].options.length + 1;
+            formData.questions[qIndex].options.push(`Option ${nextNum}`);
+            saveFormData();
+            renderQuestions();
+        }
+
+        function updateOptionText(qIndex, optIndex, val) {
+            const oldVal = formData.questions[qIndex].options[optIndex];
+            formData.questions[qIndex].options[optIndex] = val;
+            if (formData.questions[qIndex].correctAnswer === oldVal) {
+                formData.questions[qIndex].correctAnswer = val;
+            }
+            saveFormData();
+
+            const correctSelect = document.getElementById(`correctSelect_${qIndex}`);
+            if (correctSelect) {
+                const q = formData.questions[qIndex];
+                correctSelect.innerHTML = `<option value="">-- None (No Auto-Score) --</option>` +
+                    q.options.map(opt => `<option value="${escapeHtml(opt)}" ${q.correctAnswer === opt ? 'selected' : ''}>${escapeHtml(opt)}</option>`).join('');
+            }
+        }
+
+        function deleteOption(qIndex, optIndex) {
+            const removed = formData.questions[qIndex].options.splice(optIndex, 1)[0];
+            if (formData.questions[qIndex].correctAnswer === removed) {
+                formData.questions[qIndex].correctAnswer = "";
+            }
+            saveFormData();
+            renderQuestions();
+        }
+
+        function updateCorrectAnswer(qIndex, val) {
+            formData.questions[qIndex].correctAnswer = val;
+            saveFormData();
+        }
+
+        function setPresetIcon(inputId, iconChar) {
+            const el = document.getElementById(inputId);
+            if (el) el.value = iconChar;
+        }
+
+        function toggleQuestionRequired(index, isReq) {
+            formData.questions[index].required = isReq;
+            saveFormData();
+        }
+
+        function deleteQuestion(index) {
+            formData.questions.splice(index, 1);
+            saveFormData();
+            renderQuestions();
+            showToast("Question deleted!", "error");
+        }
+
+        function duplicateQuestion(index) {
+            const copy = JSON.parse(JSON.stringify(formData.questions[index]));
+            copy.id = 'q_' + Date.now();
+            copy.text = copy.text + " (Copy)";
+            formData.questions.splice(index + 1, 0, copy);
+            saveFormData();
+            renderQuestions();
+            showToast("Question duplicated!");
+        }
+
+        function moveQuestion(index, direction) {
+            const newIndex = index + direction;
+            if (newIndex < 0 || newIndex >= formData.questions.length) return;
+            const temp = formData.questions[index];
+            formData.questions[index] = formData.questions[newIndex];
+            formData.questions[newIndex] = temp;
+            saveFormData();
+            renderQuestions();
+        }
+
+        // ==========================================
+        // ADMIN AUTHENTICATION & SETTINGS
+        // ==========================================
+        let isAuthenticated = false;
+
+        function handleAdminButtonClick() {
+            if (!isAuthenticated) {
+                document.getElementById('adminPinInput').value = '';
+                document.getElementById('pinErrorMsg').classList.add('hidden');
+                document.getElementById('adminLoginModal').classList.remove('hidden');
+                setTimeout(() => document.getElementById('adminPinInput').focus(), 100);
+            } else {
+                isAdminMode = !isAdminMode;
+                renderApp();
+                showToast(isAdminMode ? "Switched to Owner Edit Mode" : "Switched to User Preview Mode");
+            }
+        }
+
+        function closeAdminLoginModal() {
+            document.getElementById('adminLoginModal').classList.add('hidden');
+        }
+
+        function verifyAdminPin(e) {
+            e.preventDefault();
+            const entered = document.getElementById('adminPinInput').value.trim();
+            const activePin = String(formData.adminPin || "1234").trim();
+            if (entered === activePin) {
+                isAuthenticated = true;
+                isAdminMode = true;
+                closeAdminLoginModal();
+                renderApp();
+                showToast("Welcome Owner! Admin Panel Unlocked.");
+            } else {
+                document.getElementById('pinErrorMsg').classList.remove('hidden');
+            }
+        }
+
+        function logoutAdmin() {
+            isAuthenticated = false;
+            isAdminMode = false;
+            renderApp();
+            showToast("Logged out from Owner Panel");
+        }
+
+        function openSettingsModal() {
+            document.getElementById('settingWhatsappNumber').value = formData.whatsappNumber;
+            document.getElementById('settingAdminPin').value = formData.adminPin;
+            document.getElementById('settingRightIcon').value = formData.rightIcon || '✅';
+            document.getElementById('settingWrongIcon').value = formData.wrongIcon || '❌';
+            document.getElementById('settingShowScore').checked = formData.showScore;
+            document.getElementById('settingsModal').classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settingsModal').classList.add('hidden');
+        }
+
+        function saveSettings() {
+            const wa = document.getElementById('settingWhatsappNumber').value.replace(/\D/g, '');
+            const pin = document.getElementById('settingAdminPin').value.trim();
+            const rightIcon = document.getElementById('settingRightIcon').value.trim() || '✅';
+            const wrongIcon = document.getElementById('settingWrongIcon').value.trim() || '❌';
+            const showScore = document.getElementById('settingShowScore').checked;
+
+            if (wa.length < 10) {
+                showToast("Please enter a valid WhatsApp number with country code!", "error");
+                return;
+            }
+            if (pin.length < 4) {
+                showToast("PIN must be at least 4 characters!", "error");
+                return;
+            }
+
+            formData.whatsappNumber = wa;
+            formData.adminPin = pin;
+            formData.rightIcon = rightIcon;
+            formData.wrongIcon = wrongIcon;
+            formData.showScore = showScore;
+            saveFormData();
+            closeSettingsModal();
+            renderApp();
+            showToast("Settings & PIN saved! Click 'Copy Student Link' to sync across devices.");
+        }
+
+        function resetToDefaultTemplate() {
+            formData = JSON.parse(JSON.stringify(defaultFormData));
+            saveFormData();
+            closeSettingsModal();
+            renderApp();
+            showToast("Reset to default template!");
+        }
+
+        function exportFormConfig() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(formData, null, 2));
+            const dlAnchor = document.createElement('a');
+            dlAnchor.setAttribute("href", dataStr);
+            dlAnchor.setAttribute("download", "smartform_backup.json");
+            document.body.appendChild(dlAnchor);
+            dlAnchor.click();
+            dlAnchor.remove();
+            showToast("Form backup downloaded!");
+        }
+
+        function importFormConfig(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const rawText = String(e.target.result || '').replace(/^\uFEFF/, '').trim();
+                    const imported = JSON.parse(rawText);
+
+                    let normalizedPayload = null;
+                    if (Array.isArray(imported)) {
+                        // Support importing a plain JSON array of questions directly
+                        normalizedPayload = {
+                            ...formData,
+                            questions: imported
+                        };
+                    } else if (imported && typeof imported === 'object' && Array.isArray(imported.questions)) {
+                        normalizedPayload = {
+                            ...formData,
+                            ...imported
+                        };
+                    }
+
+                    if (normalizedPayload && normalizedPayload.questions.length > 0) {
+                        formData = sanitizeFormData(normalizedPayload);
+                        saveFormData();
+                        renderApp();
+                        updateTotalMarksSummary();
+                        const qContainer = document.getElementById('questionsContainer');
+                        if (qContainer) {
+                            qContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }
+                        showToast(`${formData.questions.length} questions imported & displayed!`);
+                    } else if (normalizedPayload && normalizedPayload.questions.length === 0) {
+                        formData = sanitizeFormData(normalizedPayload);
+                        saveFormData();
+                        renderApp();
+                        showToast("Imported form has 0 questions!", "error");
+                    } else {
+                        showToast("Invalid JSON format! Must contain a 'questions' list.", "error");
+                    }
+                } catch (err) {
+                    console.error("JSON Import Error:", err);
+                    showToast("Error reading JSON file!", "error");
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        // ==========================================
+        // USER SUBMISSION & WHATSAPP GENERATOR
+        // ==========================================
+        function normalizeText(val) {
+            return String(val || '').trim().replace(/\s+/g, ' ').toLowerCase();
+        }
+
+        function checkAnswerCorrectness(q, userAnswer) {
+            const expected = String(q.correctAnswer || '').trim();
+            if (!expected) return null;
+
+            const actual = String(userAnswer || '').trim();
+            if (!actual) return false;
+
+            if (q.type === 'checkbox') {
+                const expSet = expected.split(',').map(s => normalizeText(s)).filter(Boolean).sort();
+                const actSet = actual.split(',').map(s => normalizeText(s)).filter(Boolean).sort();
+                if (expSet.length !== actSet.length) return false;
+                return expSet.every((val, i) => val === actSet[i]);
+            }
+
+            return normalizeText(actual) === normalizeText(expected);
+        }
+
+        function resetUserResponses() {
+            if (formData.userFields) {
+                formData.userFields.forEach(f => {
+                    const el = document.getElementById(`uf_input_${f.id}`);
+                    if (el) el.value = '';
+                    const err = document.getElementById(`uf_err_${f.id}`);
+                    if (err) err.classList.add('hidden');
+                });
+            }
+            document.getElementById('dynamicQuizForm').reset();
+            document.querySelectorAll('[id^="err_"]').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('[id^="qreview_badge_"]').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('[id^="qreview_note_"]').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('[id^="qcard_"]').forEach(el => {
+                el.classList.remove('border-emerald-400', 'border-red-400');
+                el.classList.add('border-gray-200');
+            });
+            showToast("Form cleared!");
+        }
+
+        function handleFormSubmit(e) {
+            e.preventDefault();
+
+            let isDetailsValid = true;
+            let firstDetailErrorEl = null;
+            const collectedUserDetails = [];
+
+            if (formData.userFields && formData.userFields.length > 0) {
+                formData.userFields.forEach(f => {
+                    const el = document.getElementById(`uf_input_${f.id}`);
+                    const errEl = document.getElementById(`uf_err_${f.id}`);
+                    const val = el ? el.value.trim() : '';
+
+                    let fieldInvalid = false;
+                    if (f.required && !val) {
+                        fieldInvalid = true;
+                    } else if (val && f.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
+                        fieldInvalid = true;
+                    }
+
+                    if (fieldInvalid) {
+                        isDetailsValid = false;
+                        if (errEl) {
+                            errEl.innerHTML = `<i class="fa-solid fa-circle-exclamation mr-1"></i> ${f.type === 'email' && val ? 'Please enter a valid email address.' : 'This field is required.'}`;
+                            errEl.classList.remove('hidden');
+                        }
+                        if (!firstDetailErrorEl && el) firstDetailErrorEl = el;
+                    } else {
+                        if (errEl) errEl.classList.add('hidden');
+                        if (val) {
+                            collectedUserDetails.push({
+                                label: f.label,
+                                value: val,
+                                type: f.type
+                            });
+                        }
+                    }
+                });
+            }
+
+            if (!isDetailsValid) {
+                showToast("অনুগ্রহ করে আপনার আবশ্যক (*) তথ্যগুলো সঠিকভাবে পূরণ করুন!", "error");
+                if (firstDetailErrorEl) {
+                    firstDetailErrorEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    firstDetailErrorEl.focus();
+                }
+                return;
+            }
+
+            const rightIcon = formData.rightIcon || '✅';
+            const wrongIcon = formData.wrongIcon || '❌';
+
+            let isValid = true;
+            let firstErrorEl = null;
+            const totalQuestionsCount = formData.questions.length;
+            let totalGradableQuestions = 0;
+            let correctCount = 0;
+            let wrongCount = 0;
+            let totalExamMarks = 0;
+            let obtainedMarks = 0;
+            const answersReport = [];
+
+            formData.questions.forEach((q, idx) => {
+                const errEl = document.getElementById(`err_${q.id}`);
+                let userAnswer = "";
+
+                if (q.type === 'mcq') {
+                    const checked = document.querySelector(`input[name="ans_${q.id}"]:checked`);
+                    userAnswer = checked ? checked.value : "";
+                } else if (q.type === 'checkbox') {
+                    const checkedBoxes = Array.from(document.querySelectorAll(`input[name="ans_${q.id}"]:checked`));
+                    userAnswer = checkedBoxes.map(cb => cb.value).join(', ');
+                } else if (q.type === 'dropdown') {
+                    const sel = document.querySelector(`select[name="ans_${q.id}"]`);
+                    userAnswer = sel ? sel.value : "";
+                } else if (q.type === 'short') {
+                    const inp = document.querySelector(`input[name="ans_${q.id}"]`);
+                    userAnswer = inp ? inp.value.trim() : "";
+                } else if (q.type === 'paragraph') {
+                    const txt = document.querySelector(`textarea[name="ans_${q.id}"]`);
+                    userAnswer = txt ? txt.value.trim() : "";
+                }
+
+                if (q.required && !userAnswer) {
+                    isValid = false;
+                    if (errEl) errEl.classList.remove('hidden');
+                    if (!firstErrorEl) firstErrorEl = errEl.closest('.form-card');
+                } else {
+                    if (errEl) errEl.classList.add('hidden');
+                }
+
+                const qMarks = parseFloat(q.marks) || 0;
+                totalExamMarks += qMarks;
+
+                const evalResult = checkAnswerCorrectness(q, userAnswer);
+                let statusTag = "";
+                let earnedMarks = 0;
+
+                if (evalResult === true) {
+                    totalGradableQuestions++;
+                    correctCount++;
+                    earnedMarks = qMarks;
+                    obtainedMarks += qMarks;
+                    statusTag = ` ${rightIcon} [${earnedMarks}/${qMarks}]`;
+                } else if (evalResult === false) {
+                    totalGradableQuestions++;
+                    wrongCount++;
+                    earnedMarks = 0;
+                    statusTag = ` ${wrongIcon} [0/${qMarks} | Correct: ${q.correctAnswer}]`;
+                } else if (qMarks > 0) {
+                    statusTag = ` [${qMarks} ${qMarks === 1 ? 'Mark' : 'Marks'}]`;
+                }
+
+                answersReport.push({
+                    id: q.id,
+                    num: idx + 1,
+                    question: q.text,
+                    answer: userAnswer || "Not Answered",
+                    marks: qMarks,
+                    earnedMarks: earnedMarks,
+                    isCorrect: evalResult,
+                    correctAnswer: q.correctAnswer || "",
+                    statusTag: formData.showScore ? statusTag : ""
+                });
+            });
+
+            if (!isValid) {
+                showToast("দয়া করে সব আবশ্যক (*) প্রশ্নের উত্তর দিন!", "error");
+                if (firstErrorEl) {
+                    firstErrorEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+                return;
+            }
+
+            obtainedMarks = Math.round(obtainedMarks * 100) / 100;
+            totalExamMarks = Math.round(totalExamMarks * 100) / 100;
+            const scorePercent = totalExamMarks > 0 ? Math.round((obtainedMarks / totalExamMarks) * 1000) / 10 : 0;
+            const evaluatedDenom = totalGradableQuestions > 0 ? totalGradableQuestions : totalQuestionsCount;
+
+            if (formData.showScore) {
+                answersReport.forEach(item => {
+                    const cardEl = document.getElementById(`qcard_${item.id}`);
+                    const badgeEl = document.getElementById(`qreview_badge_${item.id}`);
+                    const noteEl = document.getElementById(`qreview_note_${item.id}`);
+                    if (!cardEl || !badgeEl || !noteEl) return;
+
+                    cardEl.classList.remove('border-gray-200', 'border-emerald-400', 'border-red-400');
+                    badgeEl.classList.remove('hidden', 'bg-emerald-100', 'text-emerald-800', 'bg-red-100', 'text-red-800');
+                    noteEl.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-800', 'bg-red-50', 'text-red-800');
+
+                    if (item.isCorrect === true) {
+                        cardEl.classList.add('border-emerald-400');
+                        badgeEl.textContent = `${rightIcon} Right (+${item.earnedMarks})`;
+                        badgeEl.classList.add('bg-emerald-100', 'text-emerald-800');
+                        noteEl.textContent = `${rightIcon} Correct Answer! Earned ${item.earnedMarks} / ${item.marks} Marks.`;
+                        noteEl.classList.add('bg-emerald-50', 'text-emerald-800');
+                    } else if (item.isCorrect === false) {
+                        cardEl.classList.add('border-red-400');
+                        badgeEl.textContent = `${wrongIcon} Wrong (0/${item.marks})`;
+                        badgeEl.classList.add('bg-red-100', 'text-red-800');
+                        noteEl.textContent = `${wrongIcon} Wrong Answer! Correct Answer: ${item.correctAnswer}`;
+                        noteEl.classList.add('bg-red-50', 'text-red-800');
+                    } else {
+                        cardEl.classList.add('border-gray-200');
+                        badgeEl.classList.add('hidden');
+                        noteEl.classList.add('hidden');
+                    }
+                });
+            }
+
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+            const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+
+            let msg = `📋 *${formData.title}*\n`;
+            msg += `========================\n`;
+            if (collectedUserDetails.length > 0) {
+                collectedUserDetails.forEach(item => {
+                    const icon = item.type === 'tel' ? '📱' : item.type === 'email' ? '📧' : item.type === 'date' ? '📅' : item.type === 'number' ? '🔢' : '👤';
+                    msg += `${icon} *${item.label}:* ${item.value}\n`;
+                });
+            }
+            msg += `🕒 *Time:* ${dateStr}, ${timeStr}\n`;
+
+            if (formData.showScore && (totalExamMarks > 0 || totalGradableQuestions > 0)) {
+                msg += `🏆 *Total Score:* ${obtainedMarks} / ${totalExamMarks} Marks (${scorePercent}%)\n`;
+                msg += `${rightIcon} *Correct Answers:* ${correctCount} / ${evaluatedDenom} Questions\n`;
+                msg += `${wrongIcon} *Wrong / Skipped:* ${wrongCount} Questions\n`;
+            }
+
+            msg += `========================\n`;
+            msg += `📝 *SUBMITTED ANSWERS:*\n\n`;
+
+            answersReport.forEach(item => {
+                const qMarkInfo = item.marks > 0 ? ` (${item.marks} ${item.marks === 1 ? 'Mark' : 'Marks'})` : '';
+                const leadIcon = formData.showScore
+                    ? (item.isCorrect === true ? `${rightIcon} ` : item.isCorrect === false ? `${wrongIcon} ` : '')
+                    : '';
+                msg += `${leadIcon}*Q${item.num}. ${item.question}*${qMarkInfo}\n`;
+                msg += `-> *Ans:* ${item.answer}${item.statusTag}\n\n`;
+            });
+
+            msg += `========================\n`;
+            msg += `_Sent via SmartForm Pro_`;
+
+            const targetPhone = formData.whatsappNumber || "917074158101";
+            const whatsappUrl = `https://wa.me/${targetPhone}?text=${encodeURIComponent(msg)}`;
+
+            document.getElementById('previewTargetPhone').textContent = targetPhone.replace(/^91/, '');
+            document.getElementById('whatsappMessagePreview').value = msg;
+            document.getElementById('directWhatsappLink').href = whatsappUrl;
+
+            const scoreBox = document.getElementById('scoreSummaryBox');
+            if (formData.showScore && (totalExamMarks > 0 || totalGradableQuestions > 0)) {
+                document.getElementById('scoreDisplayText').textContent = `${obtainedMarks} / ${totalExamMarks} Marks`;
+                document.getElementById('scorePercentageValue').textContent = `${scorePercent}%`;
+                document.getElementById('correctWrongCountsText').textContent = `${rightIcon} ${correctCount}/${evaluatedDenom}  |  ${wrongIcon} ${wrongCount}`;
+                document.getElementById('scoreProgressBar').style.width = `${Math.min(100, Math.max(0, scorePercent))}%`;
+
+                const perfBadge = document.getElementById('performanceBadge');
+                if (scorePercent >= 80) {
+                    perfBadge.textContent = "🌟 Outstanding!";
+                    perfBadge.className = "text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800";
+                } else if (scorePercent >= 50) {
+                    perfBadge.textContent = "👍 Good Job!";
+                    perfBadge.className = "text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800";
+                } else {
+                    perfBadge.textContent = "📚 Keep Practicing!";
+                    perfBadge.className = "text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800";
+                }
+
+                document.getElementById('scorePercentageText').textContent = `${rightIcon} Correct: ${correctCount} / ${evaluatedDenom} Questions  •  ${wrongIcon} Wrong: ${wrongCount} Questions`;
+
+                const breakdownList = document.getElementById('scoreBreakdownList');
+                breakdownList.innerHTML = answersReport.map(item => {
+                    let badge = `<span class="text-[11px] font-semibold text-gray-500">${item.marks} Marks</span>`;
+                    let rowBg = "bg-white border-gray-200";
+                    let subDetail = `Ans: ${escapeHtml(item.answer)}`;
+                    if (item.isCorrect === true) {
+                        badge = `<span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">${rightIcon} ${item.earnedMarks}/${item.marks}</span>`;
+                        rowBg = "bg-emerald-50/40 border-emerald-200";
+                    } else if (item.isCorrect === false) {
+                        badge = `<span class="text-[11px] font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded">${wrongIcon} 0/${item.marks}</span>`;
+                        rowBg = "bg-red-50/40 border-red-200";
+                        subDetail = `Your Ans: ${escapeHtml(item.answer)} | Correct: ${escapeHtml(item.correctAnswer)}`;
+                    }
+                    return `
+                        <div class="p-2 rounded-lg border ${rowBg} text-xs space-y-0.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="truncate font-semibold text-gray-800"><b>Q${item.num}.</b> ${escapeHtml(item.question)}</span>
+                                <span class="shrink-0">${badge}</span>
+                            </div>
+                            <p class="text-[11px] text-gray-600 truncate">${subDetail}</p>
+                        </div>
+                    `;
+                }).join('');
+
+                scoreBox.classList.remove('hidden');
+            } else {
+                scoreBox.classList.add('hidden');
+            }
+
+            document.getElementById('resultModal').classList.remove('hidden');
+            window.open(whatsappUrl, '_blank');
+        }
+
+        function toggleScoreBreakdown() {
+            const list = document.getElementById('scoreBreakdownList');
+            const chevron = document.getElementById('breakdownChevron');
+            if (list.classList.contains('hidden')) {
+                list.classList.remove('hidden');
+                chevron.classList.add('rotate-180');
+            } else {
+                list.classList.add('hidden');
+                chevron.classList.remove('rotate-180');
+            }
+        }
+
+        function closeResultModal() {
+            document.getElementById('resultModal').classList.add('hidden');
+        }
+
+        function copyFormattedMessage() {
+            const textarea = document.getElementById('whatsappMessagePreview');
+            textarea.select();
+            textarea.setSelectionRange(0, 99999);
+            document.execCommand('copy');
+            showToast("Response copied to clipboard!");
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            return String(text)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        window.onload = function() {
+            initAppWithShortLinkSupport();
+        };
+    </script>
+</body>
+</html>
